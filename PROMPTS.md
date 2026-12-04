@@ -485,3 +485,162 @@ The repository is private during development.
 - Deployment.
 
 ---
+# 9. Authentication Middleware – Implementing Access Control
+
+**Date:** 04 December 2026
+
+### Developer – Implementation prompt
+
+Registration and login are working. Now implement authentication middleware and role-based authorization for SeatFlow.
+
+The application has two roles: organizer and attendee.
+
+I need separate middleware functions that:
+
+1. Check whether a user has a valid login session.
+2. Restrict endpoints based on the user's role.
+3. Return HTTP 401 when a user is not authenticated.
+4. Return HTTP 403 when an authenticated user does not have the required role.
+
+Keep the middleware reusable so it can be applied to different API routes.
+
+### ChatGPT – Proposed implementation
+
+The middleware was separated into two functions:
+
+- `requireAuth` – checks whether the request has an authenticated user session.
+- `authorizeRoles` – checks whether the authenticated user's role is included in the roles allowed for a particular endpoint.
+
+The middleware was placed in:
+
+`server/src/middleware/authMiddleware.js`
+
+### Developer – Testing direction
+
+Do not assume that middleware works just because the functions have been created.
+
+I want to test both authentication and authorization.
+
+Use temporary protected routes to verify:
+
+- An unauthenticated request is rejected.
+- An authenticated attendee can access an attendee-protected route.
+- An attendee cannot access an organizer-protected route.
+- An organizer cannot access an attendee-protected route.
+
+Explain the difference between HTTP 401 and HTTP 403.
+
+### ChatGPT – Testing approach
+
+Temporary test endpoints were added to verify the middleware behavior using PowerShell requests and authenticated session cookies.
+
+The expected behavior was:
+
+- **401 Unauthorized:** No valid login session exists.
+- **403 Forbidden:** The user is logged in but does not have the required role.
+- **Successful response:** The user is authenticated and has the required role.
+
+### Actual verification
+
+The following results were observed during manual testing:
+
+| Test scenario | Observed result |
+|---|---|
+| Unauthenticated access to a protected route | HTTP 401 |
+| Authenticated attendee accessing a protected route | Successful response |
+| Attendee accessing an attendee-only route | Successful response |
+| Attendee accessing an organizer-only route | HTTP 403 |
+| Organizer accessing an attendee-only route | HTTP 403 |
+
+### Developer – Final refinement
+
+After testing, remove the temporary test endpoints.
+
+Keep the reusable middleware in its own file so it can be applied to the actual event-management and booking routes when those modules are implemented.
+
+### Outcome
+
+Authentication middleware and role-based authorization middleware were implemented.
+
+The temporary test routes were removed after verification. The reusable middleware remains in the backend project.
+
+---
+
+# 10. GitHub Development History
+
+The project uses progressive Git commits to track meaningful development milestones.
+
+| Commit | Description |
+|---|---|
+| `906a383` | chore: initialize SeatFlow backend and project structure |
+| `614c378` | feat: implement session-based user login |
+| `2da12a2` | docs: add project documentation and AI prompt history |
+| `359ab13` | feat: add authentication middleware and role-based authorization |
+
+Repository:
+
+https://github.com/Sadhiya0201/SeatFlow
+
+The repository is private during development.
+
+---
+
+# 11. Current Implementation Status
+
+### Implemented and manually tested
+
+- Initial backend setup.
+- PostgreSQL database connection.
+- Initial database schema and indexes.
+- Attendee registration.
+- Organizer registration.
+- Password hashing using bcrypt.
+- Duplicate email validation.
+- Session-based login.
+- Logout.
+- Database health check.
+- Authentication middleware.
+- Role-based authorization middleware.
+- Rejection of unauthenticated requests.
+- Role-restricted access verification.
+
+### Still to implement and verify
+
+- Organizer event creation and management.
+- Event ownership checks.
+- Attendee event discovery.
+- Temporary seat holds.
+- Hold expiration and seat release.
+- Booking confirmation.
+- Idempotent booking confirmation.
+- Concurrency protection against overselling.
+- Booking cancellation.
+- Organizer and attendee dashboards.
+- React frontend and backend integration.
+- Automated tests.
+- Deployment.
+
+---
+
+# 12. Development Progress – Day 1 Completion
+
+**Date:** 04 December 2026
+
+Today's work focused on completing the backend authentication foundation.
+
+The main activities were:
+
+1. Implemented and tested attendee and organizer registration.
+2. Implemented password hashing and duplicate email validation.
+3. Implemented session-based login and logout.
+4. Configured PostgreSQL session storage.
+5. Created reusable authentication middleware.
+6. Created role-based authorization middleware.
+7. Tested protected-route access using authenticated and unauthenticated requests.
+8. Verified that users with the wrong role receive HTTP 403.
+9. Removed temporary testing routes after verification.
+10. Updated the GitHub development history.
+
+**Day 1 result:** The backend now has a working registration and login foundation, persistent session storage, and reusable authentication and role-based authorization middleware.
+
+The event management and booking modules remain part of the next development stages.
