@@ -6,6 +6,7 @@ import session from "express-session";
 import connectPgSimple from "connect-pg-simple";
 import pool from "./db.js";
 import authRoutes from "./routes/authRoutes.js";
+import { requireAuth, authorizeRoles } from "./middleware/authMiddleware.js";
 
 dotenv.config();
 
@@ -23,7 +24,7 @@ app.use(express.json());
 // PostgreSQL session store
 const PgSession = connectPgSimple(session);
 
-// Session middleware MUST come before authentication routes
+// PostgreSQL session middleware
 app.use(session({
   store: new PgSession({
     pool: pool,
