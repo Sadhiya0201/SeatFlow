@@ -11,16 +11,19 @@ dotenv.config();
 
 const app = express();
 
+// CORS configuration
 app.use(cors({
   origin: "http://localhost:5173",
   credentials: true
 }));
 
+// Parse JSON requests
 app.use(express.json());
-app.use("/api/auth", authRoutes);
 
+// PostgreSQL session store
 const PgSession = connectPgSimple(session);
 
+// Session middleware MUST come before authentication routes
 app.use(session({
   store: new PgSession({
     pool: pool,
@@ -38,10 +41,15 @@ app.use(session({
   }
 }));
 
+// Authentication routes
+app.use("/api/auth", authRoutes);
+
+// Home route
 app.get("/", (req, res) => {
   res.send("SeatFlow API is running!");
 });
 
+// Database health check
 app.get("/api/health", async (req, res) => {
   try {
     const result = await pool.query(
@@ -54,8 +62,10 @@ app.get("/api/health", async (req, res) => {
       database: result.rows[0].database,
       serverTime: result.rows[0].server_time
     });
+
   } catch (error) {
     console.error("Database error:", error.message);
+
     res.status(500).json({
       success: false,
       message: "Database connection failed"
@@ -63,6 +73,7 @@ app.get("/api/health", async (req, res) => {
   }
 });
 
+// Start server
 const PORT = process.env.PORT || 5000;
 
 app.listen(PORT, () => {
