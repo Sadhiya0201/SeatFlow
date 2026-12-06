@@ -1,4 +1,4 @@
-
+import eventRoutes from "./routes/eventRoutes.js";
 import express from "express";
 import cors from "cors";
 import dotenv from "dotenv";
@@ -44,7 +44,7 @@ app.use(session({
 
 // Authentication routes
 app.use("/api/auth", authRoutes);
-
+app.use("/api/events", eventRoutes);
 // Home route
 app.get("/", (req, res) => {
   res.send("SeatFlow API is running!");
