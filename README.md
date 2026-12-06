@@ -26,10 +26,12 @@ SeatFlow aims to provide a centralized platform where organizers can manage even
 
 - Register and log in.
 - Create and manage events.
+- View events created by their account.
+- Update and delete their own events.
 - Monitor registrations.
 - View attendee and booking information.
 
-_Note: Event management and booking features are planned and will be documented as they are implemented._
+_Note: Event management APIs have been implemented. Attendee browsing and booking features are planned for subsequent development._
 
 ## 4. Technology Stack
 
@@ -55,7 +57,6 @@ SeatFlow/
 ├── .gitignore
 └── server/
     ├── .gitignore
-    ├── .env
     ├── package.json
     ├── package-lock.json
     └── src/
@@ -64,7 +65,8 @@ SeatFlow/
         ├── middleware/
         │   └── authMiddleware.js
         └── routes/
-            └── authRoutes.js
+            ├── authRoutes.js
+            └── eventRoutes.js
 ```
 
 ## 6. Implemented Features
@@ -103,17 +105,36 @@ SeatFlow/
 - Separate access permissions for organizers and attendees.
 - Unauthorized requests rejected by the backend.
 
+### Organizer Event Management
+
+- Create events with title, description, venue, date, and capacity.
+- Retrieve events created by the logged-in organizer.
+- Update event details.
+- Delete events owned by the logged-in organizer.
+- Validate required fields and positive integer capacity.
+- Validate event IDs and event dates.
+- Enforce event ownership during update and deletion.
+- Prevent organizers from modifying events belonging to other organizers.
+- Use a database transaction and row locking during event updates.
+- Check active temporary holds and confirmed bookings before reducing event capacity.
+
+_Note: The capacity protection is implemented, but its behavior with actual holds and confirmed bookings will be verified when those features are developed._
+
 ## 7. API Endpoints
 
-| Method | Endpoint             | Description           |
-| ------ | -------------------- | --------------------- |
-| GET    | `/`                  | API welcome message   |
-| GET    | `/api/health`        | Database health check |
-| POST   | `/api/auth/register` | Register a user       |
-| POST   | `/api/auth/login`    | Log in                |
-| POST   | `/api/auth/logout`   | Log out               |
+| Method | Endpoint             | Description                           |
+| ------ | -------------------- | ------------------------------------- |
+| GET    | `/`                  | API welcome message                   |
+| GET    | `/api/health`        | Database health check                 |
+| POST   | `/api/auth/register` | Register a user                       |
+| POST   | `/api/auth/login`    | Log in                                |
+| POST   | `/api/auth/logout`   | Log out                               |
+| POST   | `/api/events`        | Create an event                       |
+| GET    | `/api/events`        | List the logged-in organizer's events |
+| PUT    | `/api/events/:id`    | Update an owned event                 |
+| DELETE | `/api/events/:id`    | Delete an owned event                 |
 
-Authentication middleware is implemented and tested using temporary protected test routes. These temporary routes were removed after verification.
+All event management endpoints require authentication and the organizer role.
 
 ## 8. Database
 
@@ -130,7 +151,7 @@ The initial database schema includes:
 | idempotency_keys | Supports duplicate booking prevention |
 | user_sessions    | Stores login sessions                 |
 
-The initial schema provides the foundation for future event management, seat reservations, and booking confirmation.
+The schema provides the foundation for event management, seat reservations, and booking confirmation.
 
 ## 9. Local Setup
 
@@ -186,33 +207,45 @@ The backend runs locally at:
 
 The backend functionality has been tested locally using PowerShell.
 
-### Completed Tests
+### Day 1 Tests
 
 - PostgreSQL database connectivity.
-- Successful attendee registration.
-- Successful organizer registration.
+- Successful attendee and organizer registration.
 - Duplicate email registration rejection.
 - Password validation.
 - Successful login with password verification.
 - Session creation and authenticated access.
 - Unauthenticated access rejected with HTTP 401.
-- Authenticated user access to protected routes.
-- Attendee access to attendee-only routes.
 - Attendee access to organizer-only routes rejected with HTTP 403.
 - Organizer access to attendee-only routes rejected with HTTP 403.
 
-Temporary authentication test routes were used to verify middleware behavior and removed after testing.
+### Day 2 Tests
+
+- Successful event creation.
+- Retrieval of events belonging to the logged-in organizer.
+- Successful event update.
+- Successful event deletion and verification that the event list became empty.
+- Organizer One successfully created an event.
+- Organizer Two was prevented from updating Organizer One's event.
+- Organizer Two was prevented from deleting Organizer One's event.
+- Verification that the original event remained intact after unauthorized requests.
+- Attendee access to organizer event management rejected with HTTP 403.
+- Invalid event capacity of zero rejected with HTTP 400.
+- Invalid event update rejected with HTTP 400.
+- Verification that rejected updates did not change the existing event.
+- Successful update with valid event details and capacity.
+
+The capacity protection for active holds and confirmed bookings is implemented but has not yet been tested with actual reservation records.
 
 ## 11. Planned Development
 
 The following features are planned for subsequent development:
 
-- Organizer event creation and management APIs.
 - Event browsing for attendees.
 - Temporary seat-hold functionality.
 - Hold expiration and automatic seat release.
 - Booking confirmation with idempotency.
-- Transaction-based concurrency control.
+- Transaction-based concurrency control for seat allocation.
 - Attendee and organizer dashboards.
 - Frontend development using React.
 - Automated testing.
@@ -220,7 +253,7 @@ The following features are planned for subsequent development:
 
 ## 12. Development Progress
 
-### Day 1 — Backend Foundation and Authentication
+### Day 1 – Backend Foundation and Authentication
 
 **Completed:**
 
@@ -238,6 +271,28 @@ The following features are planned for subsequent development:
 
 **Status:** Day 1 backend foundation and authentication tasks completed.
 
+### Day 2 – Organizer Event Management
+
+**Completed:**
+
+- Implemented event creation API.
+- Implemented organizer-specific event listing API.
+- Implemented event update API.
+- Implemented event deletion API.
+- Added event input validation.
+- Enforced organizer ownership checks.
+- Added transaction-based event update with row locking.
+- Implemented protection against reducing capacity below active holds and confirmed bookings.
+- Tested organizer access restrictions using two separate organizer accounts.
+- Tested attendee restrictions and invalid event data.
+- Updated project documentation.
+
+**Git commit:**
+
+`6122fdc feat: implement organizer event management APIs`
+
+**Status:** Day 2 organizer event management backend implementation and documented tests completed.
+
 ## 13. Repository
 
 GitHub: https://github.com/Sadhiya0201/SeatFlow
@@ -248,4 +303,6 @@ The repository is kept private during development as required by the challenge i
 
 SeatFlow is under active development as part of a seven-day fresher hiring challenge.
 
-The backend foundation, user authentication, and role-based authorization have been implemented and tested. Event management, seat reservation, booking operations, frontend development, and deployment are planned for subsequent development stages.
+The backend foundation, authentication, role-based authorization, and organizer event management APIs have been implemented and tested locally.
+
+Attendee event browsing, temporary seat reservations, booking confirmation, frontend development, automated testing, and deployment remain part of the upcoming development work.
