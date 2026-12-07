@@ -4,7 +4,46 @@ import pool from "../db.js";
 import { requireAuth, authorizeRoles } from "../middleware/authMiddleware.js";
 
 const router = express.Router();
+// =====================================
+// ATTENDEE - DISCOVER ALL EVENTS
+// =====================================
 
+router.get(
+  "/discover",
+  requireAuth,
+  authorizeRoles("attendee"),
+  async (req, res) => {
+    try {
+      const result = await pool.query(
+        `SELECT
+           id,
+           title,
+           description,
+           venue,
+           event_date,
+           capacity,
+           created_at
+         FROM events
+         WHERE event_date >= NOW()
+         ORDER BY event_date ASC`
+      );
+
+      return res.status(200).json({
+        success: true,
+        count: result.rows.length,
+        events: result.rows
+      });
+
+    } catch (error) {
+      console.error("Discover events error:", error.message);
+
+      return res.status(500).json({
+        success: false,
+        message: "Failed to discover events"
+      });
+    }
+  }
+);
 // =====================================
 // CREATE EVENT
 // =====================================
