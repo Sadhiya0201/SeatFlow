@@ -52,6 +52,104 @@ router.get(
 // ATTENDEE - VIEW EVENT DETAILS
 // =====================================
 
+// =====================================
+// ATTENDEE - CHECK SEAT AVAILABILITY
+// =====================================
+
+router.get(
+  "/:id/availability",
+  requireAuth,
+  authorizeRoles("attendee"),
+  async (req, res) => {
+    try {
+      const eventId = req.params.id;
+
+      // Validate event ID
+      if (!/^[1-9]\d*$/.test(eventId)) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid event ID"
+        });
+      }
+
+      // Find the upcoming event and calculate reserved seats
+      const result = await pool.query(
+        `SELECT
+           e.id,
+           e.title,
+           e.capacity,
+
+           COALESCE(
+             (
+               SELECT SUM(b.seats)
+               FROM bookings b
+               WHERE b.event_id = e.id
+                 AND b.status = 'confirmed'
+             ),
+             0
+           ) AS confirmed_seats,
+
+           COALESCE(
+             (
+               SELECT SUM(h.seats)
+               FROM holds h
+               WHERE h.event_id = e.id
+                 AND h.status = 'held'
+                 AND h.expires_at > NOW()
+             ),
+             0
+           ) AS held_seats
+
+         FROM events e
+         WHERE e.id = $1
+           AND e.event_date >= NOW()`,
+        [eventId]
+      );
+
+      // Check whether the event exists
+      if (result.rows.length === 0) {
+        return res.status(404).json({
+          success: false,
+          message: "Upcoming event not found"
+        });
+      }
+
+      const event = result.rows[0];
+
+      // Convert PostgreSQL numeric values into JavaScript numbers
+      const capacity = Number(event.capacity);
+      const confirmedSeats = Number(event.confirmed_seats);
+      const heldSeats = Number(event.held_seats);
+
+      // Calculate remaining seats
+      const availableSeats = Math.max(
+        0,
+        capacity - confirmedSeats - heldSeats
+      );
+
+      return res.status(200).json({
+        success: true,
+        availability: {
+          eventId: event.id,
+          eventTitle: event.title,
+          totalCapacity: capacity,
+          confirmedSeats,
+          heldSeats,
+          availableSeats
+        }
+      });
+
+    } catch (error) {
+      console.error("Check seat availability error:", error.message);
+
+      return res.status(500).json({
+        success: false,
+        message: "Failed to check seat availability"
+      });
+    }
+  }
+);
+
 router.get(
   "/:id",
   requireAuth,
