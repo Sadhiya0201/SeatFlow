@@ -49,10 +49,6 @@ router.get(
 
 
 // =====================================
-// ATTENDEE - VIEW EVENT DETAILS
-// =====================================
-
-// =====================================
 // ATTENDEE - CHECK SEAT AVAILABILITY
 // =====================================
 
@@ -64,7 +60,6 @@ router.get(
     try {
       const eventId = req.params.id;
 
-      // Validate event ID
       if (!/^[1-9]\d*$/.test(eventId)) {
         return res.status(400).json({
           success: false,
@@ -72,13 +67,22 @@ router.get(
         });
       }
 
-      // Find the upcoming event and calculate reserved seats
+      // Mark expired holds as expired
+      await pool.query(
+        `UPDATE holds
+         SET status = 'expired'
+         WHERE event_id = $1
+           AND status = 'held'
+           AND expires_at <= NOW()`,
+        [eventId]
+      );
+
+      // Calculate current seat availability
       const result = await pool.query(
         `SELECT
            e.id,
            e.title,
            e.capacity,
-
            COALESCE(
              (
                SELECT SUM(b.seats)
@@ -88,7 +92,6 @@ router.get(
              ),
              0
            ) AS confirmed_seats,
-
            COALESCE(
              (
                SELECT SUM(h.seats)
@@ -99,14 +102,12 @@ router.get(
              ),
              0
            ) AS held_seats
-
          FROM events e
          WHERE e.id = $1
            AND e.event_date >= NOW()`,
         [eventId]
       );
 
-      // Check whether the event exists
       if (result.rows.length === 0) {
         return res.status(404).json({
           success: false,
@@ -116,12 +117,10 @@ router.get(
 
       const event = result.rows[0];
 
-      // Convert PostgreSQL numeric values into JavaScript numbers
       const capacity = Number(event.capacity);
       const confirmedSeats = Number(event.confirmed_seats);
       const heldSeats = Number(event.held_seats);
 
-      // Calculate remaining seats
       const availableSeats = Math.max(
         0,
         capacity - confirmedSeats - heldSeats
@@ -150,6 +149,165 @@ router.get(
   }
 );
 
+
+// =====================================
+// ATTENDEE - CREATE TEMPORARY SEAT HOLD
+// =====================================
+
+router.post(
+  "/:id/holds",
+  requireAuth,
+  authorizeRoles("attendee"),
+  async (req, res) => {
+    const eventId = req.params.id;
+    const { seats } = req.body;
+
+    // Validate event ID
+    if (!/^[1-9]\d*$/.test(eventId)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid event ID"
+      });
+    }
+
+    // Validate requested seats
+    if (!Number.isInteger(seats) || seats <= 0) {
+      return res.status(400).json({
+        success: false,
+        message: "Seats must be a positive integer"
+      });
+    }
+
+    let client;
+    let transactionStarted = false;
+
+    try {
+      // Get a database connection
+      client = await pool.connect();
+
+      // Start transaction
+      await client.query("BEGIN");
+      transactionStarted = true;
+
+      // Lock the event row to prevent simultaneous overbooking
+      const eventResult = await client.query(
+        `SELECT id, capacity
+         FROM events
+         WHERE id = $1
+           AND event_date >= NOW()
+         FOR UPDATE`,
+        [eventId]
+      );
+
+      if (eventResult.rows.length === 0) {
+        await client.query("ROLLBACK");
+        transactionStarted = false;
+
+        return res.status(404).json({
+          success: false,
+          message: "Upcoming event not found"
+        });
+      }
+
+      // Mark expired holds as expired
+      await client.query(
+        `UPDATE holds
+         SET status = 'expired'
+         WHERE event_id = $1
+           AND status = 'held'
+           AND expires_at <= NOW()`,
+        [eventId]
+      );
+
+      // Calculate confirmed bookings and active holds
+      const reservedResult = await client.query(
+        `SELECT
+           (
+             SELECT COALESCE(SUM(seats), 0)
+             FROM bookings
+             WHERE event_id = $1
+               AND status = 'confirmed'
+           )
+           +
+           (
+             SELECT COALESCE(SUM(seats), 0)
+             FROM holds
+             WHERE event_id = $1
+               AND status = 'held'
+               AND expires_at > NOW()
+           ) AS reserved_seats`,
+        [eventId]
+      );
+
+      const capacity = Number(eventResult.rows[0].capacity);
+
+      const reservedSeats = Number(
+        reservedResult.rows[0].reserved_seats
+      );
+
+      const availableSeats = capacity - reservedSeats;
+
+      // Check whether enough seats are available
+      if (seats > availableSeats) {
+        await client.query("ROLLBACK");
+        transactionStarted = false;
+
+        return res.status(400).json({
+          success: false,
+          message: `Only ${Math.max(0, availableSeats)} seats are available`
+        });
+      }
+
+      // Create a temporary hold for 10 minutes
+      const holdResult = await client.query(
+        `INSERT INTO holds
+           (user_id, event_id, seats, status, expires_at)
+         VALUES
+           ($1, $2, $3, 'held', NOW() + INTERVAL '10 minutes')
+         RETURNING id, user_id, event_id, seats, status,
+                   expires_at, created_at`,
+        [
+          req.session.user.id,
+          eventId,
+          seats
+        ]
+      );
+
+      // Commit transaction
+      await client.query("COMMIT");
+      transactionStarted = false;
+
+      return res.status(201).json({
+        success: true,
+        message: "Seats held successfully for 10 minutes",
+        hold: holdResult.rows[0]
+      });
+
+    } catch (error) {
+      if (client && transactionStarted) {
+        await client.query("ROLLBACK");
+      }
+
+      console.error("Create seat hold error:", error.message);
+
+      return res.status(500).json({
+        success: false,
+        message: "Failed to hold seats"
+      });
+
+    } finally {
+      if (client) {
+        client.release();
+      }
+    }
+  }
+);
+
+
+// =====================================
+// ATTENDEE - VIEW EVENT DETAILS
+// =====================================
+
 router.get(
   "/:id",
   requireAuth,
@@ -158,7 +316,6 @@ router.get(
     try {
       const eventId = req.params.id;
 
-      // Validate event ID
       if (!/^[1-9]\d*$/.test(eventId)) {
         return res.status(400).json({
           success: false,
@@ -166,7 +323,6 @@ router.get(
         });
       }
 
-      // Find the requested upcoming event
       const result = await pool.query(
         `SELECT
            id,
@@ -182,7 +338,6 @@ router.get(
         [eventId]
       );
 
-      // Check whether the event exists
       if (result.rows.length === 0) {
         return res.status(404).json({
           success: false,
@@ -208,7 +363,7 @@ router.get(
 
 
 // =====================================
-// CREATE EVENT
+// ORGANIZER - CREATE EVENT
 // =====================================
 
 router.post(
@@ -219,7 +374,6 @@ router.post(
     try {
       const { title, description, venue, eventDate, capacity } = req.body;
 
-      // Validate required fields
       if (
         typeof title !== "string" ||
         !title.trim() ||
@@ -235,7 +389,6 @@ router.post(
         });
       }
 
-      // Validate event date
       const parsedEventDate = new Date(eventDate);
 
       if (Number.isNaN(parsedEventDate.getTime())) {
@@ -245,7 +398,6 @@ router.post(
         });
       }
 
-      // Insert event into PostgreSQL
       const result = await pool.query(
         `INSERT INTO events
           (organizer_id, title, description, venue, event_date, capacity)
@@ -280,7 +432,7 @@ router.post(
 
 
 // =====================================
-// GET ALL EVENTS CREATED BY ORGANIZER
+// ORGANIZER - GET OWN EVENTS
 // =====================================
 
 router.get(
@@ -317,7 +469,7 @@ router.get(
 
 
 // =====================================
-// UPDATE EVENT
+// ORGANIZER - UPDATE EVENT
 // =====================================
 
 router.put(
@@ -328,7 +480,6 @@ router.put(
     const eventId = req.params.id;
     const { title, description, venue, eventDate, capacity } = req.body;
 
-    // Validate event ID
     if (!/^[1-9]\d*$/.test(eventId)) {
       return res.status(400).json({
         success: false,
@@ -336,7 +487,6 @@ router.put(
       });
     }
 
-    // Validate event details
     if (
       typeof title !== "string" ||
       !title.trim() ||
@@ -352,7 +502,6 @@ router.put(
       });
     }
 
-    // Validate event date
     const parsedEventDate = new Date(eventDate);
 
     if (Number.isNaN(parsedEventDate.getTime())) {
@@ -365,13 +514,10 @@ router.put(
     let client;
 
     try {
-      // Get a database connection for the transaction
       client = await pool.connect();
 
-      // Start transaction
       await client.query("BEGIN");
 
-      // Find and lock the event belonging to this organizer
       const eventResult = await client.query(
         `SELECT id
          FROM events
@@ -389,7 +535,6 @@ router.put(
         });
       }
 
-      // Calculate confirmed bookings and active holds
       const reservedResult = await client.query(
         `SELECT
           (
@@ -412,7 +557,6 @@ router.put(
         reservedResult.rows[0].reserved_seats
       );
 
-      // Prevent reducing capacity below reserved seats
       if (capacity < reservedSeats) {
         await client.query("ROLLBACK");
 
@@ -422,7 +566,6 @@ router.put(
         });
       }
 
-      // Update event details
       const result = await client.query(
         `UPDATE events
          SET title = $1,
@@ -444,7 +587,6 @@ router.put(
         ]
       );
 
-      // Commit transaction
       await client.query("COMMIT");
 
       return res.status(200).json({
@@ -475,7 +617,7 @@ router.put(
 
 
 // =====================================
-// DELETE EVENT
+// ORGANIZER - DELETE EVENT
 // =====================================
 
 router.delete(
@@ -486,7 +628,6 @@ router.delete(
     try {
       const eventId = req.params.id;
 
-      // Validate event ID
       if (!/^[1-9]\d*$/.test(eventId)) {
         return res.status(400).json({
           success: false,
@@ -494,7 +635,6 @@ router.delete(
         });
       }
 
-      // Delete only an event owned by the logged-in organizer
       const result = await pool.query(
         `DELETE FROM events
          WHERE id = $1 AND organizer_id = $2
