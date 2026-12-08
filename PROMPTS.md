@@ -2,713 +2,337 @@ SeatFlow – Prompt Engineering, AI Collaboration & Development History
 Project: SeatFlow – Event Booking Platform
 Developer: Dudekula Sadhiya
 Development period: December 2026 onwards
-Technology: Node.js, Express.js, PostgreSQL, Git and GitHub
-Purpose: Document the problem-solving approach, prompt design, technical reasoning, AI collaboration, implementation decisions, debugging, and verification involved in developing SeatFlow.
-
-1. My Approach to AI-Assisted Development
-   I did not want to use AI simply to generate an entire application and copy the code.
-
-My objective was to use AI as a technical collaborator while retaining responsibility for understanding requirements, questioning suggestions, evaluating alternatives, selecting suitable approaches, and verifying the final implementation.
-
-I treated AI-generated suggestions as proposals rather than automatically accepting them.
-
-My development process follows this cycle:
-
-Understand → Prompt → Evaluate → Challenge → Refine → Implement → Test
-
-I used follow-up questions to investigate why a particular solution was recommended, identify possible weaknesses, and improve the proposed implementation.
-
-For example, instead of simply asking AI to create an event management API, I considered questions such as:
-
-- Can one organizer modify another organizer's event?
-- Can an attendee access an organizer-only endpoint?
-- What happens if an organizer reduces event capacity after seats have been reserved?
-- Should ownership be checked in application code, in the SQL query, or both?
-- How should the database protect an event update from conflicting operations?
-- How can I verify that a rejected request has not changed the database?
-  These questions helped me focus on application correctness and data integrity rather than only making endpoints work.
-
-Important: The conversations in this document are edited and summarized for readability. Reconstructed prompts are not represented as verbatim transcripts. 2. Initial Problem Statement – Understanding the Challenge
-Date: 03 December 2026
-Developer – Initial structured prompt
-Act as a senior full-stack software engineer, system architect, and technical mentor.
-
-Help me design and develop SeatFlow, an event registration and seat booking platform for events with limited seating capacity.
-
-The platform must support two types of users: event organizers and attendees.
-
-Before writing code:
-
-1. Analyze the problem statement.
-2. Identify functional and non-functional requirements.
-3. Divide the application into independent modules.
-4. Identify database entities and relationships.
-5. Explain the booking workflow from event discovery to confirmation.
-6. Identify possible edge cases.
-7. Propose an implementation roadmap.
-8. Explain important technical decisions.
-   Do not generate the entire project immediately. First provide a clear architecture and implementation plan.
-   ChatGPT – Initial approach
-   The application was divided into the following modules:
-
-- User authentication.
-- Role-based access.
-- Event management.
-- Event discovery.
-- Temporary seat reservation.
-- Booking confirmation.
-- Organizer dashboard.
-- Attendee dashboard.
-- Testing and deployment.
-  Developer – Follow-up direction
-  I want to understand the architecture before implementation.
-
-Explain why each module is necessary and how data moves between the frontend, backend, and database.
-
-I do not want a solution that only looks complete on the frontend. The booking operations must be reliable at the backend level.
-Outcome
-The project was organized into separate modules, with backend correctness and persistent database storage treated as important requirements. 3. Technology Selection – Challenging the Initial Recommendation
-Date: 03 December 2026
-Developer – Challenging the initial stack
-You suggested React, Node.js, Express, and PostgreSQL.
-
-But why should we use this combination when there are potentially simpler alternatives?
-
-Could we use Python with Django or PHP with Laravel instead?
-
-I do not want to select a stack just because it is popular.
-
-Compare the alternatives based on:
-
-- Learning curve.
-- Development speed.
-- Authentication support.
-- Database transaction support.
-- Handling simultaneous seat reservations.
-- Frontend integration.
-- Hosting and deployment.
-- Suitability for the hiring challenge.
-  ChatGPT – Comparative analysis
-  Three approaches were evaluated:
-
-Option A: Python + Django + PostgreSQL
-
-- Built-in authentication.
-- ORM and migration support.
-- Integrated administrative interface.
-- Database transaction support.
-  Option B: PHP + Laravel + MySQL
-- Built-in routing and authentication support.
-- ORM and migration tools.
-- Established web application ecosystem.
-  Option C: React + Node.js + Express + PostgreSQL
-- JavaScript across frontend and backend.
-- Lightweight API development using Express.
-- PostgreSQL transactions and row-level locking.
-- Independent frontend and backend development.
-  Developer – Refining the decision
-  I prefer a stack that allows me to understand every file and implementation decision.
+Technology: JavaScript, Node.js, Express.js, PostgreSQL, Git and GitHub
+Repository: https://github.com/Sadhiya0201/SeatFlow
+Purpose
+This document records how I used AI as a technical development collaborator while building SeatFlow. It focuses on the prompts I formulated, the follow-up questions I asked, the reasoning I wanted to understand, the changes I made after reviewing suggestions, and the tests I used to verify the implementation.
 
-I am willing to configure authentication and other components myself if that gives me better understanding.
+The prompt examples are edited reconstructions of the development requests and follow-up discussions. They communicate the intent and approach of my prompts; they are not presented as exact verbatim transcripts.
 
-Do not optimize only for the fewest lines of code. Choose the stack that satisfies the challenge without unnecessary complexity.
-Final decision
-React, Node.js, Express, and PostgreSQL were selected.
+1. My approach to AI-assisted development
+   I did not want to use AI simply to generate an entire application and copy the code. I wanted to understand the application structure, the purpose of each implementation decision, and the consequences of the code being introduced.
 
-PostgreSQL was particularly important because the application requires reliable handling of limited seat capacity and database transactions.
-Outcome
-Selected technology stack:
+I used AI as a technical collaborator. I remained responsible for deciding what to implement, asking for clarification, reviewing the suggested approach, applying changes, running the application, and checking the results.
 
-- Frontend: React (planned).
-- Backend: Node.js and Express.
-- Database: PostgreSQL.
-- Authentication: Express sessions.
-- Password hashing: bcrypt.
-
-4. Designing the Two User Roles
-   Date: 03 December 2026
-   Developer – Requirement refinement
-   I do not want this to be only an event booking website for attendees.
-
-Organizers should also have their own registration and login.
-
-When an organizer logs in, they should be able to see the events they created.
-
-Attendees should have a different experience where they browse events and reserve seats.
-
-How can we implement both experiences without developing two completely separate applications?
-ChatGPT – Proposed approach
-Use a common users table with a role field.
-
-Supported roles:
-
-- organizer
-- attendee
-  After successful authentication, the backend can identify the user's role and provide the appropriate functionality.
-  Developer – Security challenge
-  Do not depend only on the frontend to protect the dashboards.
-
-An attendee should not be able to access organizer functionality simply by changing a URL.
-
-Likewise, one organizer should not be allowed to manage another organizer's events.
-
-Explain how backend authorization should work.
-ChatGPT – Refined approach
-Use two reusable middleware functions:
-
-- Authentication middleware to verify the logged-in user.
-- Role-based authorization middleware to check whether the user has permission to access a particular endpoint.
-  For event management, verify that the authenticated organizer owns the requested event.
-  Outcome
-  A shared authentication architecture with separate role-based functionality was selected.
-
-This decision established two security requirements for the backend:
-
-1. The user must be authenticated.
-2. The user must have the correct role and ownership permissions.
-3. Database Planning – Designing for Booking Operations
-   Date: 03–04 December 2026
-   Developer – Database design prompt
-   Design a PostgreSQL schema for SeatFlow.
-
-The database must support:
-
-- Users.
-- Events.
-- Temporary seat holds.
-- Confirmed bookings.
-- Idempotency keys.
-  Explain the responsibility of each table and how the tables are related.
-
-Avoid storing everything in one table.
-ChatGPT – Proposed database structure
-The initial schema was divided into:
-
-1. users
-2. events
-3. holds
-4. bookings
-5. idempotency_keys
-   PostgreSQL session storage also uses the user_sessions table.
-   Developer – Challenging the data model
-   Why should temporary holds and confirmed bookings be represented separately?
-
-What happens when a temporary hold expires?
-
-Should an expired hold continue reducing the event's available seats?
-ChatGPT – Refined explanation
-A temporary hold represents a reservation that has not yet been confirmed.
-
-A booking represents a confirmed reservation.
-
-Separating these records makes it easier to track the booking lifecycle.
-
-Expired holds must be excluded from active capacity calculations.
-Outcome
-The initial PostgreSQL tables and indexes were created.
-
-The data model established the foundation for later booking and reservation operations. 6. Authentication Implementation – Controlling Code Generation
-Date: 04 December 2026
-Developer – Implementation prompt
-Implement user registration using Express and PostgreSQL.
-
-Requirements:
-
-- Accept full name, email, password, and role.
-- Support organizer and attendee registration.
-- Validate required fields.
-- Reject invalid roles.
-- Normalize email addresses.
-- Prevent duplicate registrations.
-- Hash passwords using bcrypt.
-- Never store plain-text passwords.
-- Return appropriate HTTP status codes.
-  Give me the complete file so I can understand and test it.
-  ChatGPT – Proposed implementation
-  The registration endpoint used:
-- Express Router.
-- PostgreSQL parameterized queries.
-- bcrypt password hashing.
-- Required-field validation.
-- Role validation.
-- Duplicate email checks.
-  Developer – Testing request
-  Do not assume registration works just because the code has been written.
-
-Give me PowerShell commands to test:
-
-1. Attendee registration.
-2. Organizer registration.
-3. Duplicate email registration.
-   Explain the expected output.
-   Actual verification
-
-- Attendee registration succeeded.
-- Organizer registration succeeded.
-- Duplicate email registration returned HTTP 409.
-  Outcome
-  The registration API was implemented and manually tested.
-
-7. Login Implementation – Debugging and Refinement
-   Date: 04 December 2026
-   Developer – Initial request
-   Implement login using the existing PostgreSQL user table.
-
-The application should verify the submitted password using bcrypt and create a session for the authenticated user.
-
-Also implement logout.
-ChatGPT – Implementation direction
-The login flow included:
-
-1. Find the user by normalized email.
-2. Compare the submitted password with the stored password hash.
-3. Regenerate the session.
-4. Store authenticated user information.
-5. Save the session.
-6. Return the user details.
-   Actual development issue
-   The first login request returned:
-
-Cannot POST /api/auth/login
-Developer – Follow-up
-The registration API is working, but the login endpoint is not responding.
-
-Check whether the route is missing and provide the complete corrected authentication route file.
-ChatGPT – Correction
-The login route had not yet been implemented in the authentication route file.
-
-The login and logout routes were added.
-Second actual issue
-Login initially failed during session handling.
-Developer – Follow-up
-Review my server configuration.
-
-Check whether session middleware is registered before authentication routes and explain why middleware order matters.
-ChatGPT – Correction
-The session middleware was registered after the authentication routes.
-
-The middleware order was corrected so that session handling executes before authentication routes.
-Actual verification
-The attendee login request subsequently returned:
-
-- success: true
-- message: Login successful
-- User ID: 1
-- Role: attendee
-  Outcome
-  Session-based login and logout were implemented and tested successfully.
-
-8. Authentication Middleware – Implementing Access Control
-   Date: 04 December 2026
-   Developer – Implementation prompt
-   Registration and login are working.
-
-Now implement authentication middleware and role-based authorization for SeatFlow.
-
-The application has two roles: organizer and attendee.
-
-I need separate middleware functions that:
-
-1. Check whether a user has a valid login session.
-2. Restrict endpoints based on the user's role.
-3. Return HTTP 401 when a user is not authenticated.
-4. Return HTTP 403 when an authenticated user does not have the required role.
-   Keep the middleware reusable so it can be applied to different API routes.
-   ChatGPT – Proposed implementation
-   The middleware was separated into two functions:
-
-- requireAuth – checks whether the request has an authenticated user session.
-- authorizeRoles – checks whether the authenticated user's role is allowed to access the endpoint.
-  The middleware was placed in:
-
-server/src/middleware/authMiddleware.js
-Developer – Testing direction
-Do not assume that middleware works just because the functions have been created.
-
-I want to test both authentication and authorization.
-
-Use temporary protected routes to verify:
-
-- An unauthenticated request is rejected.
-- An authenticated attendee can access an attendee-protected route.
-- An attendee cannot access an organizer-protected route.
-- An organizer cannot access an attendee-protected route.
-  Explain the difference between HTTP 401 and HTTP 403.
-  Actual verification
-  Test scenario Result
-  Unauthenticated access to a protected route HTTP 401
-  Authenticated attendee accessing an allowed route Successful response
-  Attendee accessing an organizer-only route HTTP 403
-  Organizer accessing an attendee-only route HTTP 403
-
-Temporary test endpoints were removed after verification.
-Outcome
-Reusable authentication and role-based authorization middleware were implemented and tested. 9. Day 2 – Organizer Event Management and Ownership Security
-Date: 06 December 2026
-
-This development stage focused on building the organizer's event management backend.
-
-I wanted event management to enforce real ownership rules rather than simply allowing any logged-in organizer to modify an event.
-9.1 Breaking the feature into independent APIs
-Developer – Implementation prompt
+My working cycle was:
+
+Understand the requirement → Form a focused prompt → Review the explanation → Challenge assumptions → Refine the solution → Implement → Test → Record the result
+
+I tried to make my prompts specific. Rather than asking only for a feature, I described the expected behavior, the relevant user role, the security or data-integrity concern, and how I wanted to verify the result.
+
+For example, when working on event management, I did not stop at asking for create, update, and delete APIs. I also asked whether one organizer could modify another organizer's event, whether the backend trusted client-submitted ownership information, and whether a capacity update could conflict with existing reservations.
+
+This approach helped me focus on correctness and reliability, not only on making an endpoint return a successful response. 2. Starting with the problem instead of immediately generating code
+Developer prompt – Understanding the application
+Act as a senior software engineer and technical mentor. Help me design SeatFlow, an event registration and seat booking platform for events with limited seating capacity.
+
+The platform should support two roles: event organizers and attendees.
+
+Before implementation, help me identify the requirements, application modules, database entities, relationships, booking workflow, important edge cases, and a suitable implementation plan.
+
+Do not generate the entire application immediately. Explain the architecture first so I can understand how the components work together.
+
+Follow-up prompt – Understanding the architecture
+Explain why each module is needed and how information moves between the frontend, backend, and database. I want to understand the responsibilities of each component before writing the code.
+
+The booking process must be reliable at the backend level. Do not treat a frontend screen as proof that a booking operation is secure or complete.
+
+How I used the response
+I used the initial discussion to divide SeatFlow into separate areas: authentication, role-based access, event management, attendee event discovery, temporary seat holds, booking confirmation, and later frontend integration.
+
+I also kept the implementation incremental rather than requesting a complete application in one response. 3. Questioning technology recommendations
+Developer prompt – Comparing alternatives
+You suggested React, Node.js, Express, and PostgreSQL. Before choosing the stack, compare it with alternatives such as Python with Django and PHP with Laravel.
+
+Compare the options based on learning curve, development speed, authentication, database transactions, simultaneous seat reservations, frontend integration, deployment, and suitability for this project.
+
+Explain the trade-offs instead of recommending a technology only because it is popular.
+
+Follow-up prompt – Challenging the choice
+I want to understand the files and implementation decisions rather than optimize only for the fewest lines of code. Which stack gives me a manageable way to build the required backend and later connect a frontend?
+
+Explain the reason for the recommendation and any complexity I should expect.
+
+Decision
+The selected stack was React for the planned frontend, Node.js and Express for the backend, and PostgreSQL for persistent data. Express sessions were selected for authentication, and bcrypt for password hashing.
+
+PostgreSQL was important because seat availability and booking operations require reliable database updates and transaction handling. 4. Designing the roles and authorization model
+Developer prompt – Two user roles
+SeatFlow should support both organizers and attendees. Organizers need to create and manage their own events. Attendees need to browse events and reserve seats.
+
+Can both roles use a common users table with a role field? Explain how the backend can provide different permissions without building two separate authentication systems.
+
+Security follow-up
+Do not rely only on the frontend to protect organizer functionality. An attendee should not gain access by changing a URL or sending a request directly to the API.
+
+Also, one organizer must not be able to manage another organizer's events. Explain how authentication, role authorization, and event ownership should be checked on the backend.
+
+How I refined the design
+The design used a common users table with separate organizer and attendee roles. Authentication identifies the logged-in user; authorization checks the role; event-specific operations also check ownership.
+
+This made it clear that being logged in as an organizer is not sufficient permission to modify every event. 5. Planning the database around the booking lifecycle
+Developer prompt – Database design
+Design a PostgreSQL schema for SeatFlow that supports users, events, temporary seat holds, confirmed bookings, and idempotency keys.
+
+Explain the responsibility of each table, its relationships, and the constraints that protect the data. Avoid placing unrelated booking states into one table without explaining the trade-offs.
+
+Follow-up prompt – Separating holds and bookings
+Why should temporary holds and confirmed bookings be represented separately?
+
+What should happen when a hold expires? Should an expired hold continue reducing available event capacity? Explain how the application should distinguish active holds from confirmed bookings.
+
+How I used the response
+The database was organized around separate records for users, events, holds, bookings, and idempotency keys. PostgreSQL-backed session storage uses a user_sessions table.
+
+The distinction between a temporary hold and a confirmed booking became important for calculating availability and controlling the reservation lifecycle. 6. Implementing registration and authentication incrementally
+Developer prompt – Registration
+Implement attendee and organizer registration using Express and PostgreSQL.
+
+Validate required fields, normalize email addresses, reject invalid roles, prevent duplicate email registrations, and hash passwords using bcrypt. Never store a plain-text password.
+
+Provide the complete route file and explain the important parts so I can understand and test the implementation.
+
+Developer prompt – Testing registration
+Do not assume registration works just because the route has been written. Give me test cases for attendee registration, organizer registration, and duplicate email registration.
+
+Explain what a successful response and a duplicate-registration response should demonstrate.
+
+Developer prompt – Login and sessions
+Implement login using the existing PostgreSQL users table. Verify the submitted password using bcrypt and create a session for the authenticated user. Also implement logout.
+
+Explain how the user is identified, how the password hash is checked, and how the session is established.
+
+Follow-up prompts during debugging
+The registration API is working, but the login endpoint is returning Cannot POST /api/auth/login. Review the route setup and provide the correction needed for the login endpoint.
+
+Review the server configuration. Check whether session middleware is registered before the authentication routes. Explain why middleware order matters and show the corrected configuration.
+
+How I approached the implementation
+I treated registration, login, logout, and session handling as connected but distinct responsibilities. When an endpoint did not behave as expected, I shared the actual error and asked for the cause to be identified before applying a correction.
+
+The resulting implementation uses bcrypt password hashing, normalized email handling, duplicate checks, session regeneration during login, and PostgreSQL-backed session storage. 7. Asking for reusable authentication and role middleware
+Developer prompt
+Registration and login are working. Now implement reusable authentication and role-based authorization middleware for the organizer and attendee roles.
+
+The authentication middleware should reject requests without a valid session. The authorization middleware should check whether the authenticated user's role is allowed to access the endpoint.
+
+Explain the difference between HTTP 401 and HTTP 403, and show how the middleware can be applied to protected routes.
+
+Testing follow-up
+Do not assume the middleware works because the functions exist. Help me verify an unauthenticated request, an attendee accessing an allowed route, an attendee accessing an organizer-only route, and an organizer accessing an attendee-only route.
+
+Explain what each response demonstrates about the access-control rules.
+
+Result
+Reusable requireAuth and authorizeRoles middleware were implemented. Manual tests verified that unauthenticated requests were rejected and that users with the wrong role could not access protected functionality.
+
+Temporary test endpoints used during verification were removed afterward. 8. Building organizer event management APIs
+Developer prompt – Breaking down the feature
 Implement organizer event management using Express and PostgreSQL.
 
-I need four endpoints:
+I need APIs to create an event, list events created by the logged-in organizer, update an event, and delete an event.
 
-1. Create an event.
-2. List events created by the logged-in organizer.
-3. Update an event.
-4. Delete an event.
-   All endpoints must require authentication and the organizer role.
+Require authentication and the organizer role. Validate the title, venue, date, and capacity. Provide the complete route file and explain how it is registered in the server.
 
-Validate event information such as title, venue, date, and capacity.
+Follow-up prompt – Do not trust the request body
+Why should the organizer ID come from the request body? A client could change that value.
 
-Provide the complete route file and explain how to register it in the main server file.
-ChatGPT – Proposed implementation
-A separate route file was created:
+Use the authenticated session to identify the organizer. When listing events, return only events belonging to that organizer. Explain why the backend should be the source of truth for ownership.
 
-server/src/routes/eventRoutes.js
+Security follow-up – Another organizer's event
+Consider two organizer accounts. Organizer One creates an event, and Organizer Two knows or guesses its event ID.
 
-The four endpoints were implemented using Express Router.
+What prevents Organizer Two from updating or deleting that event? I want the database operation itself to check both the event ID and the authenticated organizer ID, not just the organizer role.
 
-The routes were registered in server/src/server.js using:
+Validation follow-up
+Capacity must be a positive integer. What should happen if the request contains zero, a negative number, a decimal, or no capacity value?
 
-app.use("/api/events", eventRoutes);
-9.2 Developer reasoning – Do not trust the request body
-Developer – Security refinement
-When an organizer creates an event, why should the organizer ID come from the request body?
+Validate this on the backend and make sure an invalid update does not modify the existing event.
 
-A user could change that value and attempt to create an event under another organizer's account.
+Implementation and verification
+The organizer APIs were implemented in server/src/routes/eventRoutes.js. Ownership checks use the authenticated organizer's ID in the database operations. Event input validation is performed on the server.
 
-I want the backend to identify the organizer from the authenticated session instead.
+Manual tests used separate organizer accounts. Attempts by another organizer to update or delete an event were rejected. Invalid capacity values were also rejected, and a follow-up read verified that a rejected update had not changed the existing event. 9. Challenging the capacity update logic
+This was an important example of refining a feature after considering a business-rule edge case.
+Developer prompt – Identify the business logic problem
+Suppose an event has a capacity of 100 seats. There are 30 confirmed seats and 20 seats in active temporary holds. The organizer tries to reduce capacity to 40.
 
-Also, when listing events, an organizer should only see events created by their own account.
-ChatGPT – Refined implementation
-The organizer ID was obtained from:
+The update must be rejected because 50 seats are already reserved. Do not simply update the capacity column. Explain how confirmed bookings and active holds should be included in the check.
 
-req.session.user.id
+Follow-up prompt – Transaction and row locking
+I also want the reservation check and event update to happen within a database transaction. Lock the event row while checking and updating it.
 
-The event creation query uses the authenticated session's user ID.
+Explain the sequence of database operations and why a transaction is needed before changing the route.
 
-The listing query filters events using:
+How I evaluated the proposed solution
+The implementation was refined to use a dedicated database connection, BEGIN, SELECT ... FOR UPDATE, reservation counts, a capacity comparison, UPDATE, and COMMIT or ROLLBACK, followed by releasing the connection.
 
-WHERE organizer_id = $1
+I wanted the check and update to be part of one controlled operation rather than two separate operations that could observe inconsistent data.
 
-This means the client does not decide which organizer owns the event.
-Developer's implementation decision
-Use the authenticated session as the source of ownership information instead of trusting user-submitted ownership values.
-Outcome
-Event creation and listing were implemented with organizer-specific ownership.
-9.3 Developer reasoning – Preventing IDOR-style ownership violations
-Developer – Security challenge
-Consider two organizers:
+I also considered the limitation: a row-locking strategy coordinates correctly only when related reservation operations follow a compatible locking approach. That requirement informed the later seat-hold implementation. 10. Extending the backend for attendee discovery and availability
+Developer prompt – Attendee event discovery
+Add attendee-facing event discovery and event-detail APIs.
 
-- Organizer One creates Event A.
-- Organizer Two knows or guesses Event A's ID.
-  What happens if Organizer Two sends an update or delete request for Event A?
+Attendees should be able to browse upcoming events and view the details of a selected event. Protect the endpoints with authentication and attendee-role authorization.
 
-I do not want authorization to depend only on checking whether the user has the organizer role.
+Keep the organizer management APIs separate and explain how the routes are organized.
 
-The backend must also verify that the requested event belongs to the logged-in organizer.
-ChatGPT – Proposed refinement
-The ownership condition was included directly in the SQL queries.
+Follow-up prompt – Availability calculation
+Add an attendee endpoint to check seat availability for an event.
 
-For updates:
+Available seats must account for the event capacity, confirmed bookings, and active holds. An expired hold must not continue reducing availability.
 
-WHERE id = $6 AND organizer_id = $7
+Explain the calculation and validate the event ID before querying the database.
 
-For deletion:
+Result
+Attendee event discovery, event details, and seat availability endpoints were implemented. Availability is calculated using confirmed bookings and active, unexpired holds. 11. Implementing temporary seat holds and expiration
+Developer prompt – Seat hold behavior
+Implement a temporary seat-hold endpoint for an authenticated attendee.
 
-WHERE id = $1 AND organizer_id = $2
+The attendee should provide the number of seats requested. Before creating a hold, check that the event exists, is upcoming, and has enough available capacity.
 
-The event ID and authenticated organizer ID must both match.
+Use a database transaction and coordinate the operation with the event row so that simultaneous requests cannot both rely on the same remaining seats.
 
-If no matching record is found, the API returns HTTP 404.
-Developer's reasoning
-Checking ownership in the database query makes the operation specific to the authenticated organizer.
+Follow-up prompt – Expired holds
+A temporary hold should not reserve seats forever. Add an expiration time and ensure expired holds are excluded from availability calculations.
 
-Even if another organizer knows the event ID, they cannot update or delete that event through these endpoints.
+Explain when expired records are marked as expired and make clear whether this is a scheduled background job or cleanup performed during relevant API requests.
 
-This is an important backend security requirement, not just a frontend restriction.
-Actual verification
-Two separate organizer accounts were used.
-Test Result
-Organizer One creates an event Successful
-Organizer Two attempts to update Organizer One's event Rejected with HTTP 404
-Organizer Two attempts to delete Organizer One's event Rejected with HTTP 404
-Organizer One retrieves their event afterward Event still exists
+Result and implementation detail
+Temporary holds were implemented with a ten-minute expiration period. Expired holds are cleaned up during relevant availability and hold requests. This is request-triggered cleanup, not a separate background scheduler.
 
-Outcome
-Event ownership enforcement was implemented and tested using two different organizer sessions.
-9.4 Developer reasoning – Validating event capacity
-Developer – Validation refinement
-An event must have a positive integer capacity.
+The distinction matters because the implementation should be described accurately rather than claiming that a background expiration service exists. 12. Implementing booking confirmation and idempotency
+Developer prompt – Confirming a hold
+Implement an attendee-only booking confirmation endpoint. The attendee should confirm a valid hold using its hold ID.
 
-What happens if an organizer submits:
+Verify that the hold belongs to the logged-in attendee, is still active, has not expired, and belongs to an upcoming event.
 
-- Capacity = 0
-- A negative capacity
-- A decimal value
-- A missing capacity
-  The backend should reject invalid values rather than relying on the frontend.
-  ChatGPT – Refined implementation
-  The API validates that capacity is a positive integer using:
+Create the booking and update the hold status within a database transaction. Explain how rollback should prevent partially completed booking operations.
 
-Number.isInteger(capacity) && capacity > 0
+Follow-up prompt – Prevent duplicate confirmation
+What happens if the client sends the same booking confirmation request more than once because the first response was delayed or the client retries?
 
-Required fields and event date are also validated.
-Actual verification
-An event creation request with capacity 0 returned HTTP 400.
+Add idempotency-key handling. The same attendee using the same key for the same request should receive the existing booking rather than creating a duplicate. If the same key is reused for a different request, reject it.
 
-An event update request with capacity 0 also returned HTTP 400.
+Explain how the database constraints and transaction protect this behavior.
 
-A subsequent GET request confirmed that the existing event remained unchanged.
-Outcome
-Server-side event validation was implemented and tested. 10. Day 2 – Capacity Protection and Database Transaction Reasoning
-Date: 06 December 2026
+How I verified the implementation
+The booking confirmation route uses a transaction to coordinate the idempotency record, booking creation, and hold status update. The idempotency key is scoped to the attendee, and the request fingerprint is checked when a key is reused.
 
-This was an important refinement beyond basic CRUD functionality.
-Developer – Identifying a business logic problem
-Suppose an organizer creates an event with a capacity of 100 seats.
+Manual verification confirmed:
 
-Later:
+- Attendee user ID: 1.
+- Event ID: 2.
+- Hold ID: 2.
+- Booking ID: 1.
+- Seats confirmed: 2.
+- Booking status: confirmed.
+- Hold status: confirmed.
+- Available seats after confirmation: 48.
+- Repeating the same request with the same idempotency key returned the existing booking instead of creating another booking.
+  The related booking, hold, and idempotency records were also checked in PostgreSQL.
 
-- 30 seats are confirmed through bookings.
-- 20 seats are temporarily held by attendees.
-  The organizer then tries to reduce the capacity to 40.
+13. How I refined prompts when something went wrong
+    I did not treat an error as a reason to replace large parts of the application immediately. My follow-up approach was to provide the actual error or observed behavior, identify the relevant file or endpoint, and ask for a focused diagnosis.
 
-The update should not be allowed because 50 seats are already reserved.
+The prompt pattern I used was:
+This is the exact command/request I ran, and this is the output I received. Explain what the error means. Identify the likely cause in the relevant part of the implementation. Give me the smallest safe correction and explain why it fixes the problem. Do not assume the correction worked until I run it and share the result.
 
-I want to prevent an organizer from reducing event capacity below the number of seats already held or confirmed.
+For code changes, I preferred a complete replacement file when a file needed substantial modification, with its exact project path and an explanation of the important changes. I asked to keep terminal commands separate from source-code content so that I could run or paste each in the correct place.
 
-Do not simply update the capacity column. Check the reservation records first.
-ChatGPT – Initial analysis
-The update operation needs to calculate the number of seats already reserved.
+I also asked for one manageable step at a time when a task involved several changes. After running a command or test, I shared the actual output before proceeding. This reduced the risk of carrying an unnoticed error into the next feature. 14. My prompt-writing principles during development
+The following principles shaped how I asked for help throughout SeatFlow:
 
-The calculation must include:
-
-Confirmed bookings:
-
-bookings.status = 'confirmed'
-
-Active temporary holds:
-
-holds.status = 'held'
-
-and
-
-holds.expires_at > NOW()
-
-Expired holds and cancelled bookings should not count as currently reserved seats.
-Developer – Refining the implementation
-I also want the event update and reservation check to happen within a database transaction.
-
-The event row should be locked during the update so another compatible operation cannot modify the same event simultaneously.
-
-Explain how the transaction should work before changing the route.
-ChatGPT – Proposed implementation
-The update route was refined to use:
-
-1. A dedicated database client from pool.connect().
-2. BEGIN to start a transaction.
-3. SELECT ... FOR UPDATE to lock the organizer-owned event row.
-4. A query to calculate confirmed bookings and active holds.
-5. A capacity comparison.
-6. UPDATE to change the event only when the capacity is valid.
-7. COMMIT to save the successful update.
-8. ROLLBACK if the operation fails.
-9. client.release() to return the database connection.
-   Developer's reasoning
-   I wanted the capacity check to be part of the update operation, not a separate check performed before the update.
-
-Otherwise, the database could change between checking reservations and updating capacity.
-
-The transaction provides a controlled sequence of database operations.
-
-The event row lock provides a coordination point for future reservation operations, provided those operations also lock the same event row.
-Implementation outcome
-The update endpoint was modified to:
-
-- Begin a transaction.
-- Lock the event row.
-- Calculate active holds and confirmed bookings.
-- Reject capacity reductions below reserved seats.
-- Update the event only when the validation passes.
-- Commit or roll back the transaction.
-  Important verification limitation
-  The capacity protection code was implemented, but actual holds and confirmed bookings had not yet been implemented in the project.
-
-Therefore, the scenario involving real reserved seats remains to be integration-tested when the booking modules are developed.
-
-The locking strategy must also be used by future hold and booking operations to provide consistent protection against overselling.
-
-This distinction is important: implementing a protection mechanism is not the same as having fully verified it under concurrent booking activity. 11. Day 2 – Manual Testing and Verification
-Date: 06 December 2026
-Developer – Testing approach
-I did not want to consider event management complete just because all four routes returned responses.
-
-I wanted to test successful operations, invalid inputs, and unauthorized access separately.
-
-PowerShell was used to send HTTP requests while preserving authenticated session cookies.
-Actual test results
-Test case Observed result
-Organizer creates an event HTTP 201
-Organizer lists their events HTTP 200
-Organizer updates their own event HTTP 200
-Organizer deletes their own event Event list subsequently returned count 0
-Another organizer attempts to update the event HTTP 404
-Another organizer attempts to delete the event HTTP 404
-Attendee accesses organizer event endpoint HTTP 403
-Create event with capacity 0 HTTP 400
-Update event with capacity 0 HTTP 400
-Valid event update after the validation test HTTP 200
-GET after rejected update Existing event remained unchanged
-
-The event ownership tests used two separate organizer accounts.
-
-The invalid update test also included a follow-up GET request to verify that the original event data was not modified.
-Outcome
-The four organizer event management endpoints were manually tested for normal operations, role restrictions, ownership enforcement, and input validation. 12. Development Instructions I Established for AI Collaboration
-Throughout development, I established the following working rules:
-
-1. Do not generate the entire application in one response.
-2. Provide complete code when a file needs to be created or replaced.
-3. Explain where each file belongs.
-4. Separate terminal commands from source-code contents.
-5. Explain unfamiliar technologies in simple language.
-6. Wait for actual implementation results before assuming a feature works.
-7. Review errors using the actual terminal output.
-8. Do not claim a feature is complete before it has been tested.
-9. Do not introduce unnecessary dependencies.
-10. Keep the implementation aligned with the original challenge requirements.
-11. Consider security and edge cases while implementing functionality.
-12. Keep documentation consistent with actual implementation and testing.
-    These instructions helped make the development process incremental, understandable, and verifiable.
-13. Technical Decisions and Problem-Solving Highlights
-    The following decisions demonstrate the reasoning applied during development.
-    Problem Decision Reasoning
-    Multiple user types Shared users table with role field Avoid separate authentication systems
-    Unauthorized dashboard access Reusable role-based middleware Enforce permissions on the backend
-    Event ownership Filter SQL operations by event ID and organizer ID Prevent one organizer from modifying another's event
+1. Give the project context: State what SeatFlow does, which module is being worked on, and which technologies are already in use.
+2. Describe expected behavior: Explain what the API or feature should do, including the user role and relevant business rules.
+3. Ask for reasoning: Request an explanation of why a design or implementation is appropriate, not only the code.
+4. Challenge assumptions: Ask what could go wrong, what happens with invalid input, and whether another user could misuse the endpoint.
+5. Keep changes focused: Work on a specific route, middleware, database operation, or documentation section instead of regenerating the whole project.
+6. Request understandable implementation: Ask for the relevant file path, complete code when needed, and an explanation of the important sections.
+7. Use actual evidence when debugging: Share the real error or test output and ask for a diagnosis based on that evidence.
+8. Verify both success and failure: Test valid requests, invalid values, unauthorized access, ownership boundaries, and repeated requests where relevant.
+9. Check persistent data: Do not rely only on an API response when database state is important.
+10. Avoid unsupported claims: Record a feature as tested only after observing its behavior. Keep planned features separate from completed ones.
+11. Review changes before committing: Check the affected files and Git diff, then commit meaningful work.
+12. Keep documentation aligned: Update the README and prompt history to reflect what has actually been implemented and verified.
+13. Technical decisions and problem-solving highlights
+    Problem or requirement Decision Reason
+    Multiple user types Shared users table with a role field Avoid separate authentication systems
+    Unauthorized access Reusable authentication and role middleware Enforce permissions on the backend
+    Event ownership Filter database operations by event ID and organizer ID Prevent cross-organizer modification
     Organizer identity Read user ID from the authenticated session Do not trust client-submitted ownership data
-    Invalid capacity Positive integer validation Protect event data integrity
-    Reserved seats Count confirmed bookings and active holds Prevent reducing capacity below existing reservations
-    Event update consistency Database transaction and event-row lock Coordinate the capacity check and update
+    Invalid event capacity Positive-integer validation Protect event data integrity
+    Reserved seats Count confirmed bookings and active holds Prevent reducing capacity below reserved seats
+    Coordinated event updates Database transaction and row locking Keep reservation checks and updates consistent
+    Temporary reservations Separate hold records with expiry Represent the temporary reservation lifecycle
+    Duplicate booking confirmation Idempotency key and request fingerprint Prevent duplicate bookings on retries
     Verification Separate success, validation, and authorization tests Confirm behavior instead of assuming correctness
 
-These decisions were made to solve specific application requirements rather than to add complexity without a purpose. 14. GitHub Development History
-The project uses progressive Git commits to track meaningful development milestones.
-Commit Description
-906a383 chore: initialize SeatFlow backend and project structure
-614c378 feat: implement session-based user login
-2da12a2 docs: add project documentation and AI prompt history
-359ab13 feat: add authentication middleware and role-based authorization
-381e2f6 docs: update Day 1 AI development and testing history
-4611156 docs: finalize Day 1 backend and authentication progress
-6122fdc feat: implement organizer event management APIs
+14. GitHub development history
+    The project uses progressive Git commits to track implementation and documentation changes.
+    Commit Description
+    906a383 Initialize SeatFlow backend and project structure
+    614c378 Implement session-based user login
+    2da12a2 Add project documentation and AI prompt history
+    359ab13 Add authentication middleware and role-based authorization
+    381e2f6 Update AI development and testing history
+    4611156 Document backend and authentication progress
+    6122fdc Implement organizer event management APIs
+    d542895 Document event management and development reasoning
+    ebcafbe Implement attendee event discovery API
+    a44d103 Implement attendee event details API
+    91fbece Implement attendee seat availability API
+    7e35fac Automatically expire outdated seat holds
 
-Latest recorded development milestone: 6122fdc
+Latest pushed milestone recorded here: 7e35fac
+Repository: https://github.com/Sadhiya0201/SeatFlow
 
-Repository:
-
-https://github.com/Sadhiya0201/SeatFlow
-
-The repository is kept private during development as required by the challenge instructions. 15. Current Implementation Status
+The booking confirmation implementation and its documentation were being prepared for a subsequent commit when this document was updated. 17. Current implementation status
 Implemented and manually tested
 
-- Backend project initialization.
-- PostgreSQL database connection.
+- Backend project initialization and PostgreSQL connectivity.
 - Initial database schema and indexes.
-- Attendee registration.
-- Organizer registration.
-- Password hashing using bcrypt.
-- Duplicate email validation.
+- Attendee and organizer registration.
+- Password hashing using bcrypt and duplicate email validation.
 - Session-based login and logout.
 - PostgreSQL-backed session storage.
-- Authentication middleware.
-- Role-based authorization middleware.
-- Protected endpoint testing.
-- Organizer event creation.
-- Organizer-specific event listing.
-- Event update and deletion.
-- Event ownership enforcement.
-- Event input validation.
-- Capacity protection implementation.
-- Transaction-based event update.
-- Manual API testing using PowerShell.
-  Implemented but awaiting reservation integration tests
-- Capacity checks against active holds.
-- Capacity checks against confirmed bookings.
-- Event-row locking coordination with future reservation operations.
+- Authentication and role-based authorization middleware.
+- Protected endpoint access restrictions.
+- Organizer event creation, listing, updating, and deletion.
+- Event ownership enforcement and input validation.
+- Reservation-aware event capacity protection using transactions and row locking.
+- Attendee event discovery and event details.
+- Seat availability calculation using confirmed bookings and active holds.
+- Temporary seat holds with a ten-minute expiration.
+- Expired-hold cleanup during relevant availability and hold requests.
+- Booking confirmation from a valid attendee-owned hold.
+- Idempotency protection for booking confirmation.
+- Manual API and database verification.
+  Booking confirmation verification
+  The tested booking used event ID 2, hold ID 2, attendee user ID 1, and booking ID 1. Two seats were confirmed. The booking and hold both had confirmed status. The event showed 48 available seats after confirmation. Repeating the same confirmation request with the same idempotency key returned the existing booking.
   Remaining development work
-- Attendee event discovery.
-- Temporary seat holds.
-- Hold expiration and automatic seat release.
-- Booking confirmation.
-- Idempotent booking confirmation.
-- Concurrency protection during seat allocation.
-- Booking cancellation.
+- Additional negative and concurrent-request testing.
+- Attendee booking history.
+- Booking cancellation and related capacity handling.
 - Organizer and attendee dashboards.
 - React frontend and backend integration.
 - Automated testing.
 - Deployment.
 
-16. Development Progress – Day 1 and Day 2
-    Day 1 – Backend Foundation and Authentication
-    Date: 04 December 2026
+18. What I learned from AI-assisted development
+    The most useful part of AI-assisted development was not simply receiving code. It was learning to turn a broad requirement into smaller technical questions, examine proposed solutions, challenge assumptions, and verify the result.
 
-Completed:
+During SeatFlow development, I strengthened my understanding of:
 
-1. Initialized the backend project.
-2. Configured PostgreSQL connectivity.
-3. Created the initial database schema.
-4. Implemented attendee and organizer registration.
-5. Implemented password hashing and validation.
-6. Implemented session-based login and logout.
-7. Configured PostgreSQL session storage.
-8. Created authentication middleware.
-9. Created role-based authorization middleware.
-10. Tested protected routes with different user roles.
-11. Removed temporary testing routes after verification.
-    Result: The backend authentication foundation and role-based access control were implemented and manually tested.
-    Day 2 – Organizer Event Management
-    Date: 06 December 2026
-
-Completed:
-
-1. Implemented event creation.
-2. Implemented organizer-specific event listing.
-3. Implemented event updates.
-4. Implemented event deletion.
-5. Added event input validation.
-6. Enforced organizer ownership in database queries.
-7. Tested unauthorized access using two separate organizer accounts.
-8. Tested attendee restrictions.
-9. Identified the risk of reducing event capacity below reserved seats.
-10. Implemented reservation-aware capacity validation using a database transaction and row locking.
-11. Tested successful updates and invalid capacity requests.
-12. Verified that rejected updates did not modify existing event data.
-13. Updated the project documentation.
-14. Committed and pushed the Day 2 implementation to GitHub.
-    Git commit: 6122fdc
-
-Result: Organizer event management APIs were implemented, manually tested, and pushed to the remote repository. 17. What I Learned from the AI-Assisted Development Process
-The most useful part of AI-assisted development was not simply receiving code. It was using technical questions to examine the behavior and limitations of the proposed solution.
-
-During SeatFlow development, I learned to pay attention to:
-
-- The difference between authentication and authorization.
-- Why backend validation is necessary even when frontend validation exists.
-- Why ownership should be verified during database operations.
-- Why SQL parameterized queries are important.
-- Why temporary holds and confirmed bookings have different lifecycles.
-- Why a database transaction is useful when multiple related operations must succeed or fail together.
-- Why a successful API response alone does not prove that the underlying
-  data is correct.
-- Why negative tests are important for identifying security and validation problems.
-  I also learned to distinguish between code that has been implemented and behavior that has actually been verified.
-
-My goal is to understand the reasoning behind the implementation, evaluate AI suggestions critically, and take responsibility for the final decisions and testing.
-Project: SeatFlow – Event Booking Platform
-Repository: https://github.com/Sadhiya0201/SeatFlow
-Development approach: Incremental implementation, critical evaluation of AI suggestions, manual verification, and progressive Git commits.
+- Authentication versus authorization.
+- Backend validation and why frontend checks are not sufficient.
+- Ownership checks and access-control boundaries.
+- Parameterized SQL queries.
+- PostgreSQL transactions and row locking.
+- The difference between temporary holds and confirmed bookings.
+- Idempotency and safe handling of repeated requests.
+- Testing failure cases as well as successful cases.
+- Checking database state instead of relying only on an API response.
+- Maintaining a clear record of implementation decisions and verified progress.
+  I also learned to treat AI-generated code as a proposal that must be understood, reviewed, adapted, and tested. The responsibility for the final implementation and the accuracy of the project documentation remained with me.
+  Development approach: Incremental implementation, focused prompt design, critical evaluation of AI suggestions, manual verification, and progressive Git commits.

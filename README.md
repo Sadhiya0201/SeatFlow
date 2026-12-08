@@ -2,25 +2,26 @@
 
 ## 1. Project Overview
 
-SeatFlow is an event booking platform designed to help organizers manage events and attendees register for events with limited seating capacity.
+SeatFlow is an event booking platform designed to help organizers manage events and attendees reserve seats with limited seating capacity.
 
-The platform is being developed with a focus on reliable booking operations, user authentication, seat availability, and prevention of overbooking.
+The platform focuses on reliable booking operations, user authentication, seat availability, temporary seat reservations, booking confirmation, and prevention of duplicate bookings and overbooking.
 
 ## 2. Problem Statement
 
 Managing registrations for events with limited seating capacity can lead to problems such as duplicate bookings, overselling, and difficulty tracking available seats.
 
-SeatFlow aims to provide a centralized platform where organizers can manage events and attendees can book seats through a simple interface.
+SeatFlow aims to provide a centralized platform where organizers can manage events and attendees can discover events, check seat availability, temporarily reserve seats, and confirm bookings.
 
 ## 3. User Roles
 
 ### Attendee
 
 - Register and log in.
-- Browse available events.
+- Browse upcoming events.
 - View event information and seat availability.
-- Hold and confirm seats.
-- View personal bookings.
+- Temporarily hold available seats.
+- Confirm bookings.
+- Benefit from duplicate-request protection during booking confirmation.
 
 ### Organizer
 
@@ -28,10 +29,7 @@ SeatFlow aims to provide a centralized platform where organizers can manage even
 - Create and manage events.
 - View events created by their account.
 - Update and delete their own events.
-- Monitor registrations.
-- View attendee and booking information.
-
-_Note: Event management APIs have been implemented. Attendee browsing and booking features are planned for subsequent development._
+- Monitor event capacity and reservations through the backend APIs.
 
 ## 4. Technology Stack
 
@@ -66,7 +64,8 @@ SeatFlow/
         │   └── authMiddleware.js
         └── routes/
             ├── authRoutes.js
-            └── eventRoutes.js
+            ├── eventRoutes.js
+            └── bookingRoutes.js
 ```
 
 ## 6. Implemented Features
@@ -75,7 +74,7 @@ SeatFlow/
 
 - Initialized the Node.js and Express backend.
 - Configured PostgreSQL database connectivity.
-- Created the initial database schema.
+- Created the database schema.
 - Configured environment variables.
 - Implemented a database health-check endpoint.
 
@@ -115,43 +114,118 @@ SeatFlow/
 - Validate event IDs and event dates.
 - Enforce event ownership during update and deletion.
 - Prevent organizers from modifying events belonging to other organizers.
-- Use a database transaction and row locking during event updates.
+- Use database transactions and row locking during event updates.
 - Check active temporary holds and confirmed bookings before reducing event capacity.
 
-_Note: The capacity protection is implemented, but its behavior with actual holds and confirmed bookings will be verified when those features are developed._
+### Attendee Event Discovery
+
+- Retrieve upcoming events.
+- View individual event details.
+- Check total event capacity.
+- Calculate confirmed seats, active holds, and available seats.
+- Restrict attendee endpoints to authenticated attendee accounts.
+
+### Temporary Seat Reservations
+
+- Create temporary seat holds for attendees.
+- Validate event IDs and requested seat quantities.
+- Use database transactions and event-row locking.
+- Prevent reservations that exceed available capacity.
+- Set a 10-minute expiration period for each hold.
+- Mark expired holds as expired when availability is checked or a new hold is created.
+
+### Booking Confirmation
+
+- Confirm bookings using an existing temporary seat hold.
+- Verify that the hold belongs to the logged-in attendee.
+- Reject expired or inactive holds.
+- Reject bookings for events that are no longer available.
+- Create confirmed booking records in PostgreSQL.
+- Update the corresponding hold status to `confirmed`.
+- Use database transactions to keep booking and hold updates consistent.
+- Implement idempotency-key protection against duplicate booking requests.
+- Return the original booking when the same request is submitted again with the same idempotency key.
+- Reject reuse of an idempotency key for a different request.
 
 ## 7. API Endpoints
 
-| Method | Endpoint             | Description                           |
-| ------ | -------------------- | ------------------------------------- |
-| GET    | `/`                  | API welcome message                   |
-| GET    | `/api/health`        | Database health check                 |
-| POST   | `/api/auth/register` | Register a user                       |
-| POST   | `/api/auth/login`    | Log in                                |
-| POST   | `/api/auth/logout`   | Log out                               |
-| POST   | `/api/events`        | Create an event                       |
-| GET    | `/api/events`        | List the logged-in organizer's events |
-| PUT    | `/api/events/:id`    | Update an owned event                 |
-| DELETE | `/api/events/:id`    | Delete an owned event                 |
+### General and Authentication
 
-All event management endpoints require authentication and the organizer role.
+| Method | Endpoint             | Description           |
+| ------ | -------------------- | --------------------- |
+| GET    | `/`                  | API welcome message   |
+| GET    | `/api/health`        | Database health check |
+| POST   | `/api/auth/register` | Register a user       |
+| POST   | `/api/auth/login`    | Log in                |
+| POST   | `/api/auth/logout`   | Log out               |
+
+### Event Management and Attendee APIs
+
+| Method | Endpoint                       | Description                             |
+| ------ | ------------------------------ | --------------------------------------- |
+| POST   | `/api/events`                  | Create an event (organizer)             |
+| GET    | `/api/events`                  | List the organizer's events             |
+| PUT    | `/api/events/:id`              | Update an owned event                   |
+| DELETE | `/api/events/:id`              | Delete an owned event                   |
+| GET    | `/api/events/discover`         | Discover upcoming events (attendee)     |
+| GET    | `/api/events/:id`              | View event details (attendee)           |
+| GET    | `/api/events/:id/availability` | Check seat availability (attendee)      |
+| POST   | `/api/events/:id/holds`        | Create a temporary seat hold (attendee) |
+
+### Booking APIs
+
+| Method | Endpoint                | Description                              |
+| ------ | ----------------------- | ---------------------------------------- |
+| POST   | `/api/bookings/confirm` | Confirm a booking using a temporary hold |
+
+The booking confirmation endpoint requires:
+
+- An authenticated attendee session.
+- A JSON request body containing `holdId`.
+- An `Idempotency-Key` request header.
+
+Example request body:
+
+```json
+{
+  "holdId": 2
+}
+```
+
+Example header:
+
+```text
+Idempotency-Key: unique-request-key
+```
+
+The same key and request return the original booking instead of creating another booking.
+
+Event and booking endpoints enforce authentication and role-based access restrictions.
 
 ## 8. Database
 
 The project uses PostgreSQL.
 
-The initial database schema includes:
+The database schema includes:
 
 | Table            | Purpose                               |
 | ---------------- | ------------------------------------- |
 | users            | Stores user accounts and roles        |
 | events           | Stores event information              |
 | holds            | Stores temporary seat reservations    |
-| bookings         | Stores booking records                |
+| bookings         | Stores confirmed booking records      |
 | idempotency_keys | Supports duplicate booking prevention |
 | user_sessions    | Stores login sessions                 |
 
-The schema provides the foundation for event management, seat reservations, and booking confirmation.
+### Booking and Reservation Rules
+
+- A temporary hold reserves seats for 10 minutes.
+- Expired holds are marked as `expired` when relevant availability or hold-creation requests run.
+- Only active holds count toward reserved capacity.
+- Confirmed bookings count toward reserved capacity.
+- A confirmed hold is no longer counted as an active temporary hold.
+- Each booking references a unique hold.
+- An idempotency key is unique per user.
 
 ## 9. Local Setup
 
@@ -196,7 +270,7 @@ Use your own local PostgreSQL credentials. Never commit the `.env` file.
 ### Start the backend
 
 ```bash
-npm run dev
+node src/server.js
 ```
 
 The backend runs locally at:
@@ -205,9 +279,9 @@ The backend runs locally at:
 
 ## 10. Testing and Verification
 
-The backend functionality has been tested locally using PowerShell.
+Backend functionality has been tested locally using PowerShell and PostgreSQL.
 
-### Day 1 Tests
+### Authentication and Authorization Tests
 
 - PostgreSQL database connectivity.
 - Successful attendee and organizer registration.
@@ -219,79 +293,103 @@ The backend functionality has been tested locally using PowerShell.
 - Attendee access to organizer-only routes rejected with HTTP 403.
 - Organizer access to attendee-only routes rejected with HTTP 403.
 
-### Day 2 Tests
+### Organizer Event Management Tests
 
 - Successful event creation.
 - Retrieval of events belonging to the logged-in organizer.
-- Successful event update.
-- Successful event deletion and verification that the event list became empty.
-- Organizer One successfully created an event.
-- Organizer Two was prevented from updating Organizer One's event.
-- Organizer Two was prevented from deleting Organizer One's event.
-- Verification that the original event remained intact after unauthorized requests.
+- Successful event update and deletion.
+- Organizer ownership verification using separate organizer accounts.
+- Prevention of unauthorized event updates and deletions.
 - Attendee access to organizer event management rejected with HTTP 403.
-- Invalid event capacity of zero rejected with HTTP 400.
-- Invalid event update rejected with HTTP 400.
-- Verification that rejected updates did not change the existing event.
-- Successful update with valid event details and capacity.
+- Invalid event capacity rejected with HTTP 400.
+- Verification that rejected updates did not change existing event information.
 
-The capacity protection for active holds and confirmed bookings is implemented but has not yet been tested with actual reservation records.
+### Attendee Event and Reservation Tests
+
+- Successful attendee event discovery.
+- Successful event details retrieval.
+- Seat availability calculation.
+- Successful temporary hold creation.
+- Verification of the 10-minute hold expiration.
+- Rejection of a hold request exceeding available capacity.
+- Verification that expired holds are marked as expired.
+- Verification that expired holds no longer reduce available capacity.
+
+### Booking Confirmation Tests
+
+- Successful booking confirmation using an active hold.
+- Verification that the booking was created with `confirmed` status.
+- Verification that the associated hold changed to `confirmed`.
+- Repeated booking confirmation using the same idempotency key returned the original booking.
+- Verification that the same booking was not duplicated.
+- Verification that confirmed seats were counted correctly.
+- Verification that available capacity decreased from 50 to 48 after confirming two seats.
+- PostgreSQL verification of the booking, hold, and idempotency records.
 
 ## 11. Planned Development
 
-The following features are planned for subsequent development:
+The following features remain planned:
 
-- Event browsing for attendees.
-- Temporary seat-hold functionality.
-- Hold expiration and automatic seat release.
-- Booking confirmation with idempotency.
-- Transaction-based concurrency control for seat allocation.
-- Attendee and organizer dashboards.
+- Attendee personal booking history.
+- Cancellation and refund workflow.
+- Organizer booking and attendee dashboards.
 - Frontend development using React.
 - Automated testing.
 - Cloud deployment.
 
 ## 12. Development Progress
 
-### Day 1 – Backend Foundation and Authentication
+### Backend Foundation and Authentication
 
 **Completed:**
 
 - Backend project initialization.
 - PostgreSQL database configuration.
 - Initial database schema creation.
-- User registration.
-- Password hashing and validation.
+- User registration and password hashing.
 - Session-based login and logout.
 - PostgreSQL session storage.
 - Authentication middleware.
 - Role-based authorization.
-- Middleware testing using attendee and organizer sessions.
-- README and AI-assisted development documentation.
 
-**Status:** Day 1 backend foundation and authentication tasks completed.
-
-### Day 2 – Organizer Event Management
+### Organizer Event Management
 
 **Completed:**
 
-- Implemented event creation API.
-- Implemented organizer-specific event listing API.
-- Implemented event update API.
-- Implemented event deletion API.
-- Added event input validation.
-- Enforced organizer ownership checks.
-- Added transaction-based event update with row locking.
-- Implemented protection against reducing capacity below active holds and confirmed bookings.
-- Tested organizer access restrictions using two separate organizer accounts.
-- Tested attendee restrictions and invalid event data.
-- Updated project documentation.
+- Event creation, listing, updating, and deletion APIs.
+- Event input validation.
+- Organizer ownership checks.
+- Transaction-based event updates with row locking.
+- Capacity protection against active holds and confirmed bookings.
+- Organizer access and security testing.
 
-**Git commit:**
+**Related feature commit:**
 
 `6122fdc feat: implement organizer event management APIs`
 
-**Status:** Day 2 organizer event management backend implementation and documented tests completed.
+### Attendee Discovery and Reservation
+
+**Completed:**
+
+- Attendee event discovery.
+- Individual event details.
+- Seat availability calculation.
+- Temporary seat holds.
+- Hold expiration handling.
+- Capacity validation and overbooking prevention.
+
+### Booking Confirmation and Duplicate Protection
+
+**Completed:**
+
+- Booking confirmation endpoint.
+- Active hold and ownership validation.
+- Transaction-based booking creation.
+- Hold status update after confirmation.
+- Idempotency-key implementation.
+- Duplicate-request verification.
+- PostgreSQL record verification.
+- Seat availability verification after booking.
 
 ## 13. Repository
 
@@ -301,8 +399,8 @@ The repository is kept private during development as required by the challenge i
 
 ## 14. Project Status
 
-SeatFlow is under active development as part of a seven-day fresher hiring challenge.
+SeatFlow backend development is progressing with a focus on secure authentication, event management, reliable seat reservations, and booking consistency.
 
-The backend foundation, authentication, role-based authorization, and organizer event management APIs have been implemented and tested locally.
+The backend foundation, authentication, role-based authorization, organizer event management, attendee event discovery, temporary seat holds, hold expiration handling, booking confirmation, and idempotency protection have been implemented and tested locally.
 
-Attendee event browsing, temporary seat reservations, booking confirmation, frontend development, automated testing, and deployment remain part of the upcoming development work.
+Frontend development, personal booking history, cancellation workflows, automated testing, dashboards, and deployment remain planned.

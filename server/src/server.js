@@ -1,12 +1,14 @@
-import eventRoutes from "./routes/eventRoutes.js";
+
 import express from "express";
 import cors from "cors";
 import dotenv from "dotenv";
 import session from "express-session";
 import connectPgSimple from "connect-pg-simple";
+
 import pool from "./db.js";
 import authRoutes from "./routes/authRoutes.js";
-import { requireAuth, authorizeRoles } from "./middleware/authMiddleware.js";
+import eventRoutes from "./routes/eventRoutes.js";
+import bookingRoutes from "./routes/bookingRoutes.js";
 
 dotenv.config();
 
@@ -44,7 +46,13 @@ app.use(session({
 
 // Authentication routes
 app.use("/api/auth", authRoutes);
+
+// Event routes
 app.use("/api/events", eventRoutes);
+
+// Booking routes
+app.use("/api/bookings", bookingRoutes);
+
 // Home route
 app.get("/", (req, res) => {
   res.send("SeatFlow API is running!");
