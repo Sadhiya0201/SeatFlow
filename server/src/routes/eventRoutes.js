@@ -4,6 +4,8 @@ import pool from "../db.js";
 import { requireAuth, authorizeRoles } from "../middleware/authMiddleware.js";
 
 const router = express.Router();
+
+
 // =====================================
 // ATTENDEE - DISCOVER ALL EVENTS
 // =====================================
@@ -44,6 +46,69 @@ router.get(
     }
   }
 );
+
+
+// =====================================
+// ATTENDEE - VIEW EVENT DETAILS
+// =====================================
+
+router.get(
+  "/:id",
+  requireAuth,
+  authorizeRoles("attendee"),
+  async (req, res) => {
+    try {
+      const eventId = req.params.id;
+
+      // Validate event ID
+      if (!/^[1-9]\d*$/.test(eventId)) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid event ID"
+        });
+      }
+
+      // Find the requested upcoming event
+      const result = await pool.query(
+        `SELECT
+           id,
+           title,
+           description,
+           venue,
+           event_date,
+           capacity,
+           created_at
+         FROM events
+         WHERE id = $1
+           AND event_date >= NOW()`,
+        [eventId]
+      );
+
+      // Check whether the event exists
+      if (result.rows.length === 0) {
+        return res.status(404).json({
+          success: false,
+          message: "Upcoming event not found"
+        });
+      }
+
+      return res.status(200).json({
+        success: true,
+        event: result.rows[0]
+      });
+
+    } catch (error) {
+      console.error("Fetch event details error:", error.message);
+
+      return res.status(500).json({
+        success: false,
+        message: "Failed to fetch event details"
+      });
+    }
+  }
+);
+
+
 // =====================================
 // CREATE EVENT
 // =====================================
