@@ -491,3 +491,52 @@ During SeatFlow development, I strengthened my understanding of:
 I also learned to treat AI-generated code as a proposal that must be understood, reviewed, adapted, and tested. The responsibility for the final implementation and the accuracy of the project documentation remained with me.
 
 **Development approach:** Incremental implementation, focused prompt design, critical evaluation of AI suggestions, manual verification, and progressive Git commits.
+
+---
+
+## 19. Administrator role and platform management
+
+### Implementation completed so far
+
+The project was extended with an administrator role to support platform-wide management.
+
+- Added `admin` to the permitted user roles in the database.
+- Added an `is_suspended` field to user accounts.
+- Updated authentication middleware to check account suspension.
+- Updated login and current-user verification to reject suspended accounts.
+- Restricted public registration to attendee and organizer roles.
+- Added an administrator login option to the frontend.
+- Added an administrator-only backend route group at `/api/admin`.
+
+### Administrator API implementation
+
+The administrator route file currently includes:
+
+- Dashboard statistics for users, events and bookings.
+- Searchable and paginated user listing.
+- Account suspension and reactivation for attendee and organizer accounts.
+- Searchable and paginated event listing with organizer information.
+- Searchable and paginated booking listing with attendee and event information.
+
+Administrator routes use authentication and administrator-role authorization.
+
+### Current frontend progress
+
+- Administrator login option added.
+- Administrator navigation and route handling added.
+- Administrator login and navigation reached the `/admin/dashboard` page.
+- Dashboard content is not yet rendering and requires debugging.
+- Administrator API endpoints still require authenticated functional testing.
+
+### Remaining administrator work
+
+- Complete and verify the administrator dashboard interface.
+- Test all administrator APIs using an authenticated administrator session.
+- Add the support ticket system and administrator replies.
+- Add Contact Administrator options for attendees and organizers.
+- Verify account suspension and reactivation through the frontend.
+- Perform security and regression testing.
+
+### Development and verification approach
+
+The administrator functionality was implemented incrementally. Syntax checks and database connectivity were verified. The dashboard rendering issue and remaining API tests are still pending.

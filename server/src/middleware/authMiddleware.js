@@ -1,37 +1,73 @@
 
-/**
- * SeatFlow - Authentication Middleware
- *
- * Checks whether a user is logged in and
- * controls access based on the user's role.
- */
+import pool from "../db.js";
 
 // =====================================
 // AUTHENTICATION MIDDLEWARE
 // =====================================
 
-export const requireAuth = (req, res, next) => {
-  // Check whether a valid user session exists
-  if (!req.session || !req.session.user) {
-    return res.status(401).json({
+export const requireAuth = async (req, res, next) => {
+  try {
+    if (!req.session || !req.session.user) {
+      return res.status(401).json({
+        success: false,
+        message: "Please log in to access this resource"
+      });
+    }
+
+    const result = await pool.query(
+      `SELECT id, full_name, email, role, is_suspended
+       FROM users
+       WHERE id = $1`,
+      [req.session.user.id]
+    );
+
+    if (result.rows.length === 0) {
+      req.session.destroy(() => {});
+
+      return res.status(401).json({
+        success: false,
+        message: "Account not found. Please log in again."
+      });
+    }
+
+    const user = result.rows[0];
+
+    if (user.is_suspended) {
+      req.session.destroy(() => {});
+
+      return res.status(403).json({
+        success: false,
+        message: "Your account has been suspended. Contact the administrator."
+      });
+    }
+
+    // Refresh session details from the database.
+    req.session.user = {
+      id: user.id,
+      fullName: user.full_name,
+      email: user.email,
+      role: user.role
+    };
+
+    next();
+
+  } catch (error) {
+    console.error("Authentication middleware error:", error.message);
+
+    return res.status(500).json({
       success: false,
-      message: "Please log in to access this resource"
+      message: "Authentication verification failed"
     });
   }
-
-  // User is authenticated
-  next();
 };
 
 
 // =====================================
-// ROLE-BASED AUTHORIZATION MIDDLEWARE
+// ROLE-BASED AUTHORIZATION
 // =====================================
 
 export const authorizeRoles = (...allowedRoles) => {
   return (req, res, next) => {
-
-    // Check whether the user is logged in
     if (!req.session || !req.session.user) {
       return res.status(401).json({
         success: false,
@@ -39,18 +75,13 @@ export const authorizeRoles = (...allowedRoles) => {
       });
     }
 
-    // Get the authenticated user's role from the session
-    const userRole = req.session.user.role;
-
-    // Check whether the user's role is permitted
-    if (!allowedRoles.includes(userRole)) {
+    if (!allowedRoles.includes(req.session.user.role)) {
       return res.status(403).json({
         success: false,
         message: "You do not have permission to access this resource"
       });
     }
 
-    // User has the required role
     next();
   };
 };

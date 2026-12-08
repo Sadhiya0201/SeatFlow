@@ -4,38 +4,73 @@ import cors from "cors";
 import dotenv from "dotenv";
 import session from "express-session";
 import connectPgSimple from "connect-pg-simple";
+import path from "path";
+import { fileURLToPath } from "url";
 
 import pool from "./db.js";
+
 import authRoutes from "./routes/authRoutes.js";
 import eventRoutes from "./routes/eventRoutes.js";
 import bookingRoutes from "./routes/bookingRoutes.js";
+import adminRoutes from "./routes/adminRoutes.js";
 
 dotenv.config();
 
 const app = express();
 
-// CORS configuration
+// =====================================
+// SERVER DIRECTORY
+// =====================================
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
+
+// =====================================
+// CORS CONFIGURATION
+// =====================================
+
 app.use(cors({
   origin: "http://localhost:5173",
   credentials: true
 }));
 
-// Parse JSON requests
+
+// =====================================
+// JSON REQUEST PARSER
+// =====================================
+
 app.use(express.json());
 
-// PostgreSQL session store
+
+// =====================================
+// EVENT IMAGE STORAGE
+// =====================================
+
+app.use(
+  "/uploads",
+  express.static(path.join(__dirname, "../uploads"))
+);
+
+
+// =====================================
+// POSTGRESQL SESSION STORE
+// =====================================
+
 const PgSession = connectPgSimple(session);
 
-// PostgreSQL session middleware
 app.use(session({
   store: new PgSession({
     pool: pool,
     tableName: "user_sessions",
     createTableIfMissing: true
   }),
+
   secret: process.env.SESSION_SECRET,
+
   resave: false,
   saveUninitialized: false,
+
   cookie: {
     httpOnly: true,
     secure: false,
@@ -44,21 +79,37 @@ app.use(session({
   }
 }));
 
-// Authentication routes
+
+// =====================================
+// API ROUTES
+// =====================================
+
+// Authentication
 app.use("/api/auth", authRoutes);
 
-// Event routes
+// Events
 app.use("/api/events", eventRoutes);
 
-// Booking routes
+// Bookings
 app.use("/api/bookings", bookingRoutes);
 
-// Home route
+// Administrator
+app.use("/api/admin", adminRoutes);
+
+
+// =====================================
+// HOME ROUTE
+// =====================================
+
 app.get("/", (req, res) => {
   res.send("SeatFlow API is running!");
 });
 
-// Database health check
+
+// =====================================
+// DATABASE HEALTH CHECK
+// =====================================
+
 app.get("/api/health", async (req, res) => {
   try {
     const result = await pool.query(
@@ -82,7 +133,11 @@ app.get("/api/health", async (req, res) => {
   }
 });
 
-// Start server
+
+// =====================================
+// START SERVER
+// =====================================
+
 const PORT = process.env.PORT || 5000;
 
 app.listen(PORT, () => {

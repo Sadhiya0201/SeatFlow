@@ -1,4 +1,4 @@
-# SeatFlow – Event Booking Platform
+﻿# SeatFlow â€“ Event Booking Platform
 
 ## 1. Project Overview
 
@@ -23,6 +23,12 @@ SeatFlow aims to provide a centralized platform where organizers can manage even
 - Confirm bookings.
 - Benefit from duplicate-request protection during booking confirmation.
 
+### Administrator
+
+- Log in through the administrator role.
+- Access administrator-only platform management APIs.
+- View platform statistics, users, events, and bookings through backend endpoints.
+
 ### Organizer
 
 - Register and log in.
@@ -44,28 +50,28 @@ SeatFlow aims to provide a centralized platform where organizers can manage even
 | Session storage   | connect-pg-simple  |
 | API testing       | PowerShell         |
 | Version control   | Git and GitHub     |
-| Frontend          | React (planned)    |
+| Frontend          | React, Vite        |
 
 ## 5. Current Project Structure
 
 ```text
 SeatFlow/
-├── README.md
-├── PROMPTS.md
-├── .gitignore
-└── server/
-    ├── .gitignore
-    ├── package.json
-    ├── package-lock.json
-    └── src/
-        ├── db.js
-        ├── server.js
-        ├── middleware/
-        │   └── authMiddleware.js
-        └── routes/
-            ├── authRoutes.js
-            ├── eventRoutes.js
-            └── bookingRoutes.js
+â”œâ”€â”€ README.md
+â”œâ”€â”€ PROMPTS.md
+â”œâ”€â”€ .gitignore
+â””â”€â”€ server/
+    â”œâ”€â”€ .gitignore
+    â”œâ”€â”€ package.json
+    â”œâ”€â”€ package-lock.json
+    â””â”€â”€ src/
+        â”œâ”€â”€ db.js
+        â”œâ”€â”€ server.js
+        â”œâ”€â”€ middleware/
+        â”‚   â””â”€â”€ authMiddleware.js
+        â””â”€â”€ routes/
+            â”œâ”€â”€ authRoutes.js
+            â”œâ”€â”€ eventRoutes.js
+            â””â”€â”€ bookingRoutes.js
 ```
 
 ## 6. Implemented Features
@@ -404,3 +410,24 @@ SeatFlow backend development is progressing with a focus on secure authenticatio
 The backend foundation, authentication, role-based authorization, organizer event management, attendee event discovery, temporary seat holds, hold expiration handling, booking confirmation, and idempotency protection have been implemented and tested locally.
 
 Frontend development, personal booking history, cancellation workflows, automated testing, dashboards, and deployment remain planned.
+
+## 15. Administrator Development
+
+An administrator role has been added for platform-wide management.
+
+### Implemented backend functionality
+
+- Administrator-only route protection.
+- Dashboard statistics for users, events, and bookings.
+- Searchable and paginated user listing.
+- Suspend and reactivate attendee and organizer accounts.
+- Searchable and paginated event listing.
+- Searchable and paginated booking listing.
+- Authentication checks for suspended accounts.
+- Public administrator registration is disabled.
+
+### Current status
+
+Administrator login and navigation have been reached in the frontend. The dashboard currently displays a blank page and requires debugging. Administrator API functionality still requires authenticated testing.
+
+The support inbox, administrator replies, and Contact Administrator features remain pending.
