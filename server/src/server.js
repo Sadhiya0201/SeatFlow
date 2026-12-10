@@ -1,4 +1,4 @@
-
+import supportRoutes from "./routes/supportRoutes.js";
 import express from "express";
 import cors from "cors";
 import dotenv from "dotenv";
@@ -96,7 +96,8 @@ app.use("/api/bookings", bookingRoutes);
 // Administrator
 app.use("/api/admin", adminRoutes);
 
-
+// Support
+app.use("/api/support", supportRoutes);
 // =====================================
 // HOME ROUTE
 // =====================================

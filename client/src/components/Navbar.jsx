@@ -28,39 +28,50 @@ function Navbar({ user, onLogout }) {
       </Link>
 
       <nav className="nav-links">
+
+        {/* ADMINISTRATOR NAVIGATION */}
+
         {isAdmin ? (
           <>
             <NavLink to="/admin/dashboard">
               Dashboard
             </NavLink>
 
-            <a href="/admin/dashboard#users">
+            <NavLink to="/admin/users">
               Users
-            </a>
+            </NavLink>
 
-            <a href="/admin/dashboard#events">
+            <NavLink to="/admin/events">
               Events
-            </a>
+            </NavLink>
 
-            <a href="/admin/dashboard#bookings">
+            <NavLink to="/admin/bookings">
               Bookings
-            </a>
-
-            <a href="/admin/dashboard#support">
-              Support
-            </a>
+            </NavLink>
           </>
+
         ) : isOrganizer ? (
+
+          /* ORGANIZER NAVIGATION */
+
           <>
             <NavLink to="/organizer/dashboard">
               Dashboard
             </NavLink>
 
-            <NavLink to="/organizer/dashboard#events">
+            <NavLink to="/organizer/events">
               My Events
             </NavLink>
+
+            <NavLink to="/support">
+              Support
+            </NavLink>
           </>
+
         ) : (
+
+          /* ATTENDEE NAVIGATION */
+
           <>
             <NavLink to="/events">
               Explore Events
@@ -69,9 +80,16 @@ function Navbar({ user, onLogout }) {
             <NavLink to="/my-bookings">
               My Bookings
             </NavLink>
+
+            <NavLink to="/support">
+              Support
+            </NavLink>
           </>
         )}
+
       </nav>
+
+      {/* USER PROFILE */}
 
       <div className="user-actions">
         <div className="user-profile">

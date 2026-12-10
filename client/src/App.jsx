@@ -1,4 +1,5 @@
-﻿import { useEffect, useState } from "react";
+﻿
+import { useEffect, useState } from "react";
 import {
   Navigate,
   Route,
@@ -14,17 +15,26 @@ import { apiRequest } from "./api";
 import Navbar from "./components/Navbar";
 import ProtectedRoute from "./components/ProtectedRoute";
 
+// ATTENDEE PAGES
 import ExploreEvents from "./pages/ExploreEvents";
 import EventDetails from "./pages/EventDetails";
 import BookingPage from "./pages/BookingPage";
 import BookingConfirmation from "./pages/BookingConfirmation";
 import MyBookings from "./pages/MyBookings";
 
+// ORGANIZER PAGES
 import OrganizerDashboard from "./pages/OrganizerDashboard";
 import OrganizerEventDetails from "./pages/OrganizerEventDetails";
 import CreateEvent from "./pages/CreateEvent";
 
+// ADMINISTRATOR PAGES
 import AdminDashboard from "./pages/AdminDashboard";
+import AdminUsers from "./pages/AdminUsers";
+import AdminEvents from "./pages/AdminEvents";
+import AdminBookings from "./pages/AdminBookings";
+import OrganizerEvents from "./pages/OrganizerEvents";
+// SUPPORT PAGE
+import Support from "./pages/Support.jsx";
 
 // =====================================
 // REDIRECT USER TO CORRECT HOME PAGE
@@ -142,7 +152,21 @@ function AppLayout({ user, onLogout }) {
           }
         />
 
-        {/* ADMIN ROUTES */}
+        {/* SUPPORT ROUTE */}
+
+        <Route
+          path="/support"
+          element={
+            <ProtectedRoute
+              user={user}
+              allowedRoles={["attendee", "organizer"]}
+            >
+              <Support />
+            </ProtectedRoute>
+          }
+        />
+
+        {/* ADMINISTRATOR ROUTES */}
 
         <Route
           path="/admin/dashboard"
@@ -153,6 +177,40 @@ function AppLayout({ user, onLogout }) {
           }
         />
 
+        <Route
+          path="/admin/users"
+          element={
+            <ProtectedRoute user={user} allowedRoles={["admin"]}>
+              <AdminUsers />
+            </ProtectedRoute>
+          }
+        />
+
+        <Route
+          path="/admin/events"
+          element={
+            <ProtectedRoute user={user} allowedRoles={["admin"]}>
+              <AdminEvents />
+            </ProtectedRoute>
+          }
+        />
+
+        <Route
+          path="/admin/bookings"
+          element={
+            <ProtectedRoute user={user} allowedRoles={["admin"]}>
+              <AdminBookings />
+            </ProtectedRoute>
+          }
+        />
+<Route
+  path="/organizer/events"
+  element={
+    <ProtectedRoute user={user} allowedRoles={["organizer"]}>
+      <OrganizerEvents />
+    </ProtectedRoute>
+  }
+/>
         {/* UNKNOWN PAGE */}
 
         <Route

@@ -3,29 +3,14 @@ import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { apiRequest } from "../api";
 
-const SERVER_BASE_URL = "http://localhost:5000";
-
-function formatDate(date) {
-  if (!date) return "Date not available";
-
-  return new Date(date).toLocaleString("en-IN", {
-    dateStyle: "medium",
-    timeStyle: "short",
-  });
-}
-
-function getImageUrl(imageUrl) {
-  if (!imageUrl) return "";
-
-  return `${SERVER_BASE_URL}${imageUrl}`;
-}
-
 function OrganizerDashboard() {
   const [events, setEvents] = useState([]);
   const [summaries, setSummaries] = useState({});
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState("");
+
+  // LOAD ORGANIZER EVENTS AND BOOKING STATISTICS
 
   const loadDashboard = useCallback(async (isRefresh = false) => {
     if (isRefresh) {
@@ -42,7 +27,6 @@ function OrganizerDashboard() {
 
       setEvents(organizerEvents);
 
-      // Fetch booking statistics for each organizer-owned event.
       const results = await Promise.allSettled(
         organizerEvents.map(async (event) => {
           const summary = await apiRequest(
@@ -51,7 +35,7 @@ function OrganizerDashboard() {
 
           return {
             eventId: String(event.id),
-            summary,
+            summary
           };
         })
       );
@@ -66,8 +50,9 @@ function OrganizerDashboard() {
       });
 
       setSummaries(nextSummaries);
+
     } catch (err) {
-      setError(err.message);
+      setError(err.message || "Unable to load dashboard.");
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -78,7 +63,8 @@ function OrganizerDashboard() {
     loadDashboard();
   }, [loadDashboard]);
 
-  // Calculate overall statistics across the organizer's events.
+  // CALCULATE OVERALL STATISTICS
+
   const overall = events.reduce(
     (total, event) => {
       const stats = summaries[String(event.id)]?.stats;
@@ -104,13 +90,14 @@ function OrganizerDashboard() {
       confirmed: 0,
       checkedIn: 0,
       cancelled: 0,
-      unavailableSummaries: 0,
+      unavailableSummaries: 0
     }
   );
 
   return (
     <main className="organizer-page">
       <div className="organizer-page-container">
+
         {/* HEADER */}
 
         <div className="organizer-page-heading">
@@ -122,8 +109,8 @@ function OrganizerDashboard() {
             <h1>Dashboard</h1>
 
             <p>
-              Manage your events, monitor bookings, and track
-              attendee attendance.
+              Monitor your event performance, booking activity
+              and attendee attendance.
             </p>
           </div>
 
@@ -134,8 +121,15 @@ function OrganizerDashboard() {
               onClick={() => loadDashboard(true)}
               disabled={refreshing}
             >
-              {refreshing ? "Refreshing..." : "â†» Refresh"}
+              {refreshing ? "Refreshing..." : "↻ Refresh"}
             </button>
+
+            <Link
+              to="/organizer/events"
+              className="secondary-button"
+            >
+              My Events
+            </Link>
 
             <Link
               to="/organizer/events/new"
@@ -171,191 +165,88 @@ function OrganizerDashboard() {
           </div>
         )}
 
+        {/* DASHBOARD STATISTICS */}
+
         {!loading && !error && (
-          <>
-            {/* OVERALL STATISTICS */}
+          <section className="organizer-overview">
 
-            <section className="organizer-overview">
-              <div className="organizer-overview-heading">
-                <div>
-                  <span className="eyebrow">
-                    BOOKING OVERVIEW
-                  </span>
-
-                  <h2>All your events</h2>
-                </div>
-
-                <span className="event-count">
-                  {events.length}{" "}
-                  {events.length === 1 ? "event" : "events"}
+            <div className="organizer-overview-heading">
+              <div>
+                <span className="eyebrow">
+                  BOOKING OVERVIEW
                 </span>
+
+                <h2>All your events</h2>
               </div>
 
-              <div className="organizer-stats-grid">
-                <div className="organizer-stat-card">
-                  <span>Total capacity</span>
-                  <strong>{overall.capacity}</strong>
-                  <small>Seats across your events</small>
-                </div>
+              <span className="event-count">
+                {events.length}{" "}
+                {events.length === 1 ? "event" : "events"}
+              </span>
+            </div>
 
-                <div className="organizer-stat-card">
-                  <span>Available seats</span>
-                  <strong>{overall.available}</strong>
-                  <small>Currently available</small>
-                </div>
+            <div className="organizer-stats-grid">
 
-                <div className="organizer-stat-card">
-                  <span>Temporarily held</span>
-                  <strong>{overall.held}</strong>
-                  <small>Awaiting confirmation</small>
-                </div>
-
-                <div className="organizer-stat-card">
-                  <span>Confirmed / sold</span>
-                  <strong>{overall.confirmed}</strong>
-                  <small>Confirmed tickets</small>
-                </div>
-
-                <div className="organizer-stat-card">
-                  <span>Attended / checked in</span>
-                  <strong>{overall.checkedIn}</strong>
-                  <small>Confirmed seats checked in</small>
-                </div>
-
-                <div className="organizer-stat-card">
-                  <span>Cancelled bookings</span>
-                  <strong>{overall.cancelled}</strong>
-                  <small>Cancelled booking records</small>
-                </div>
+              <div className="organizer-stat-card">
+                <span>Total capacity</span>
+                <strong>{overall.capacity}</strong>
+                <small>Seats across your events</small>
               </div>
 
-              {overall.unavailableSummaries > 0 && (
-                <p className="organizer-summary-warning">
-                  Booking statistics could not be loaded for{" "}
-                  {overall.unavailableSummaries} event(s).
-                  Refresh the dashboard to retry.
-                </p>
-              )}
-            </section>
-
-            {/* EVENT COLLECTION */}
-
-            <section className="organizer-event-section">
-              <div className="organizer-overview-heading">
-                <div>
-                  <span className="eyebrow">
-                    EVENT MANAGEMENT
-                  </span>
-
-                  <h2>Your events</h2>
-                </div>
+              <div className="organizer-stat-card">
+                <span>Available seats</span>
+                <strong>{overall.available}</strong>
+                <small>Currently available</small>
               </div>
 
-              {events.length > 0 ? (
-                <div className="organizer-event-grid">
-                  {events.map((event) => {
-                    const stats =
-                      summaries[String(event.id)]?.stats;
+              <div className="organizer-stat-card">
+                <span>Temporarily held</span>
+                <strong>{overall.held}</strong>
+                <small>Awaiting confirmation</small>
+              </div>
 
-                    return (
-                      <article
-                        className="organizer-management-card"
-                        key={event.id}
-                      >
-                        <div className="organizer-management-image">
-                          {event.image_url ? (
-                            <img
-                              src={getImageUrl(event.image_url)}
-                              alt={event.title}
-                            />
-                          ) : (
-                            <div className="my-booking-image-placeholder">
-                              <span>SEATFLOW</span>
-                              <strong>SF</strong>
-                            </div>
-                          )}
+              <div className="organizer-stat-card">
+                <span>Confirmed / sold</span>
+                <strong>{overall.confirmed}</strong>
+                <small>Confirmed tickets</small>
+              </div>
 
-                          <span className="event-category">
-                            {event.booking_mode === "reserved"
-                              ? "Reserved Seating"
-                              : "General Admission"}
-                          </span>
-                        </div>
+              <div className="organizer-stat-card">
+                <span>Attended / checked in</span>
+                <strong>{overall.checkedIn}</strong>
+                <small>Confirmed seats checked in</small>
+              </div>
 
-                        <div className="organizer-management-content">
-                          <h3>{event.title}</h3>
+              <div className="organizer-stat-card">
+                <span>Cancelled bookings</span>
+                <strong>{overall.cancelled}</strong>
+                <small>Cancelled booking records</small>
+              </div>
 
-                          <p className="event-info">
-                            <span className="info-symbol">â—·</span>
-                            {formatDate(event.event_date)}
-                          </p>
+            </div>
 
-                          <p className="event-info">
-                            <span className="info-symbol">âŒ–</span>
-                            {event.venue}
-                          </p>
+            {overall.unavailableSummaries > 0 && (
+              <p className="organizer-summary-warning">
+                Booking statistics could not be loaded for{" "}
+                {overall.unavailableSummaries} event(s).
+                Refresh the dashboard to retry.
+              </p>
+            )}
 
-                          {stats ? (
-                            <div className="organizer-event-mini-stats">
-                              <div>
-                                <span>Capacity</span>
-                                <strong>{stats.totalCapacity}</strong>
-                              </div>
+            {/* LINK TO SEPARATE EVENTS PAGE */}
 
-                              <div>
-                                <span>Available</span>
-                                <strong>{stats.availableSeats}</strong>
-                              </div>
+            <div style={{ marginTop: "30px" }}>
+              <Link
+                to="/organizer/events"
+                className="primary-button"
+              >
+                View and Manage My Events →
+              </Link>
+            </div>
 
-                              <div>
-                                <span>Sold</span>
-                                <strong>{stats.confirmedSeats}</strong>
-                              </div>
-
-                              <div>
-                                <span>Attended</span>
-                                <strong>{stats.checkedInSeats}</strong>
-                              </div>
-                            </div>
-                          ) : (
-                            <p className="organizer-summary-warning">
-                              Booking statistics unavailable.
-                            </p>
-                          )}
-
-                          <Link
-                            to={`/organizer/events/${event.id}`}
-                            className="primary-button organizer-manage-button"
-                          >
-                            Manage Event â†’
-                          </Link>
-                        </div>
-                      </article>
-                    );
-                  })}
-                </div>
-              ) : (
-                <div className="empty-state">
-                  <div className="empty-state-icon">SF</div>
-
-                  <h3>No events created yet</h3>
-
-                  <p>
-                    Create your first event to start managing
-                    registrations and bookings.
-                  </p>
-
-                  <Link
-                    to="/organizer/events/new"
-                    className="primary-button"
-                  >
-                    Create Your First Event
-                  </Link>
-                </div>
-              )}
-            </section>
-          </>
+          </section>
         )}
+
       </div>
     </main>
   );
