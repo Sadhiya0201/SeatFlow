@@ -1,4 +1,4 @@
-﻿# SeatFlow â€“ Event Booking Platform
+﻿# SeatFlow “ Event Booking Platform
 
 ## 1. Project Overview
 
